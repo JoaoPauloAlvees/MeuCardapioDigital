@@ -3,9 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sabor da Vila — Cardápio Digital & Painel Lojista</title>
+  <title>Cardápio Digital & Painel Lojista</title>
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase JS SDK v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Google Fonts: Plus Jakarta Sans & Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -19,13 +21,13 @@
             display: ['Plus Jakarta Sans', 'sans-serif'],
           },
           colors: {
-            cream: '#FFF9F2',
+            cream: 'var(--bg-shell)',
             brand: {
-              orange: '#EA580C',
-              dark: '#C2410C',
-              amber: '#FFB300',
-              amberHover: '#FFA000',
-              cocoa: '#2B160D',
+              orange: 'var(--brand-primary)',
+              dark: 'var(--brand-dark)',
+              amber: 'var(--brand-accent)',
+              amberHover: 'var(--brand-accent-hover)',
+              cocoa: 'var(--brand-cocoa)',
             }
           }
         }
@@ -33,15 +35,121 @@
     };
   </script>
   <style>
+    :root {
+      --bg-body: #F3ECE4;
+      --bg-shell: #FFF9F2;
+      --shell-border: rgba(234, 88, 12, 0.14);
+      --brand-primary: #EA580C;
+      --brand-header-to: #D9480F;
+      --brand-dark: #C2410C;
+      --brand-accent: #FFB300;
+      --brand-accent-hover: #FFA000;
+      --brand-accent-text: #0C0A09;
+      --brand-cocoa: #2B160D;
+      --banner-from: #2B160D;
+      --banner-via: #3E1E11;
+      --banner-to: #592713;
+      --brand-soft: #FFEDD5;
+      --brand-soft-hover: #FED7AA;
+      --brand-soft-bg: rgba(255, 237, 213, 0.55);
+      --brand-soft-border: rgba(234, 88, 12, 0.25);
+    }
+
     body {
-      background-color: #F3ECE4;
+      background-color: var(--bg-body);
       font-family: 'Inter', sans-serif;
       -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.25s ease;
     }
     h1, h2, h3, .font-display {
       font-family: 'Plus Jakarta Sans', sans-serif;
     }
-    /* Free, fluid horizontal scrolling without visible scrollbars or harsh snap locks */
+
+    /* Dynamic Theme Utility Classes */
+    .theme-shell {
+      background-color: var(--bg-shell);
+      border-color: var(--shell-border);
+    }
+    .theme-header {
+      background: linear-gradient(to right, var(--brand-primary), var(--brand-header-to));
+    }
+    .theme-logo-frame {
+      background-color: var(--brand-cocoa);
+      border-color: var(--brand-accent);
+    }
+    .theme-logo-icon {
+      color: var(--brand-accent);
+    }
+    .theme-promo-banner {
+      background: linear-gradient(to bottom right, var(--banner-from), var(--banner-via), var(--banner-to));
+      border-color: var(--brand-soft-border);
+    }
+    .theme-promo-thumb {
+      background-color: var(--banner-via);
+      border-color: var(--brand-soft-border);
+    }
+    .theme-bg-primary {
+      background-color: var(--brand-primary);
+    }
+    .theme-bg-primary-hover:hover {
+      background-color: var(--brand-dark);
+    }
+    .theme-text-primary {
+      color: var(--brand-primary);
+    }
+    .theme-hover-text-primary:hover {
+      color: var(--brand-primary);
+    }
+    .theme-border-primary {
+      border-color: var(--brand-primary);
+    }
+    .theme-focus-primary:focus {
+      border-color: var(--brand-primary);
+    }
+    .theme-bg-soft {
+      background-color: var(--brand-soft);
+    }
+    .theme-bg-soft-subtle {
+      background-color: var(--brand-soft-bg);
+    }
+    .theme-border-soft {
+      border-color: var(--brand-soft-border);
+    }
+    .theme-btn-accent {
+      background-color: var(--brand-accent);
+      color: var(--brand-accent-text);
+    }
+    .theme-btn-accent:hover {
+      background-color: var(--brand-accent-hover);
+    }
+    /* Subtle theme-matched Add button for storefront cards */
+    .theme-btn-add-soft {
+      background-color: var(--brand-soft);
+      color: var(--brand-dark);
+      border: 1px solid var(--brand-soft-border);
+    }
+    .theme-btn-add-soft:hover {
+      background-color: var(--brand-soft-hover);
+    }
+    .theme-text-accent {
+      color: var(--brand-accent);
+    }
+    .theme-cart-bar {
+      background-color: var(--bg-shell);
+      border-color: var(--brand-soft-border);
+    }
+    .theme-cart-btn {
+      background: linear-gradient(to right, var(--brand-primary), var(--brand-dark));
+    }
+    .theme-accent-checkbox {
+      accent-color: var(--brand-primary);
+    }
+    .theme-addon-label:has(:checked) {
+      border-color: var(--brand-soft-border);
+      background-color: var(--brand-soft-bg);
+    }
+
+    /* Free, fluid horizontal scrolling */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -76,16 +184,22 @@
 <body class="min-h-screen flex justify-center items-start text-stone-800">
 
   <!-- Mobile-First Main App Container -->
-  <div id="app-shell" class="w-full max-w-[480px] min-h-screen bg-[#FFF9F2] shadow-2xl relative flex flex-col border-x border-orange-100/80">
+  <div id="app-shell" class="theme-shell w-full max-w-[480px] min-h-screen shadow-2xl relative flex flex-col border-x">
+
+    <!-- ==================== INITIAL LOADING SCREEN ==================== -->
+    <div id="app-loading-overlay" class="fixed inset-0 z-[80] bg-[#FFF9F2] flex flex-col items-center justify-center gap-3 px-6 text-center">
+      <div class="w-11 h-11 rounded-2xl border-4 border-orange-200 border-t-orange-600 animate-spin"></div>
+      <p class="text-sm font-extrabold text-stone-800">Carregando cardápio...</p>
+      <p class="text-xs text-stone-500">Conectando aos dados da loja na nuvem</p>
+    </div>
 
     <!-- ==================== MAIN HEADER ==================== -->
-    <header class="bg-gradient-to-r from-[#EA580C] to-[#D9480F] text-white px-4 pt-4 pb-5 sticky top-0 z-30 shadow-md">
+    <header class="theme-header text-white px-4 pt-4 pb-5 shadow-md">
       <div class="flex items-center justify-between gap-2">
-        <!-- Custom Logo or Default SVG + Store Name & Subtitle -->
         <div class="flex items-center gap-3 min-w-0">
-          <div id="header-logo-frame" class="w-12 h-12 rounded-2xl bg-[#2B160D] border-2 border-amber-400/80 flex items-center justify-center shadow-inner shrink-0 overflow-hidden">
+          <div id="header-logo-frame" class="theme-logo-frame w-12 h-12 rounded-2xl border-2 flex items-center justify-center shadow-inner shrink-0 overflow-hidden">
             <img id="header-custom-logo" src="" alt="Logo da Loja" class="hidden w-full h-full object-cover" />
-            <svg id="header-default-logo-svg" class="w-7 h-7 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg id="header-default-logo-svg" class="theme-logo-icon w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M3 11h18a1 1 0 0 1 1 1v.5a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 12.5V12a1 1 0 0 1 1-1Z" />
               <path d="M4 11C4 7.5 7.5 5 12 5s8 2.5 8 6" />
               <path d="M3 17h18" />
@@ -93,12 +207,11 @@
             </svg>
           </div>
           <div class="min-w-0">
-            <h1 id="header-store-name" class="text-lg font-extrabold tracking-tight leading-tight truncate">Sabor da Vila</h1>
-            <p id="header-store-subtitle" class="text-xs text-orange-100 font-medium truncate">Hamburgueria & Lanches</p>
+            <h1 id="header-store-name" class="text-lg font-extrabold tracking-tight leading-tight truncate">Carregando...</h1>
+            <p id="header-store-subtitle" class="text-xs text-white/85 font-medium truncate">Cardápio Digital</p>
           </div>
         </div>
 
-        <!-- Button to return to store when inside Merchant Panel -->
         <button id="back-to-store-btn" type="button" onclick="switchToClient()" class="hidden shrink-0 bg-black/25 hover:bg-black/35 active:scale-95 transition text-white text-xs font-semibold px-3 py-2 rounded-xl border border-white/25 items-center gap-1.5 backdrop-blur-sm">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="m15 18-6-6 6-6" />
@@ -112,7 +225,7 @@
     <main id="client-view" class="flex-1 pb-32">
 
       <!-- Centered Real-Time Open/Closed Indicator -->
-      <section class="px-4 pt-3.5 pb-2 flex justify-center">
+      <section class="px-4 pt-3.5 pb-2 flex flex-col items-center gap-2">
         <div id="live-status-pill" class="inline-flex items-center justify-center gap-2 bg-white text-stone-800 border border-stone-200/90 shadow-xs text-xs font-bold px-4 py-1.5 rounded-full">
           <span class="relative flex h-2.5 w-2.5 shrink-0">
             <span id="live-status-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -122,14 +235,20 @@
           <span class="text-stone-300">•</span>
           <span id="live-status-hours" class="text-stone-600 font-semibold">18:00 às 23:30</span>
         </div>
+        <div id="closed-store-banner" class="hidden w-full bg-red-50 border border-red-200 text-red-800 rounded-2xl px-3.5 py-2.5 text-xs flex items-center gap-2.5 shadow-2xs">
+          <svg class="w-4 h-4 text-red-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>
+          </svg>
+          <span><strong>Loja fechada no momento.</strong> Você pode navegar pelo cardápio, mas novos pedidos estão pausados até o próximo horário de funcionamento.</span>
+        </div>
       </section>
 
       <!-- Promo of the Day Banner -->
       <section id="promo-banner-section" class="px-4 py-2">
-        <div class="relative rounded-2xl overflow-hidden bg-gradient-to-br from-[#2B160D] via-[#3E1E11] to-[#592713] text-white shadow-lg border border-amber-500/20">
+        <div class="theme-promo-banner relative rounded-2xl overflow-hidden text-white shadow-lg border">
           <div class="flex items-center justify-between p-4 gap-3">
             <div class="flex-1 z-10 min-w-0">
-              <span class="inline-flex items-center gap-1.5 bg-[#EA580C] text-white text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-sm mb-2">
+              <span class="theme-bg-primary inline-flex items-center gap-1.5 text-white text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-sm mb-2">
                 <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
                 </svg>
@@ -138,24 +257,24 @@
               <h2 id="promo-title" class="text-base font-extrabold leading-snug text-white mb-0.5">
                 Combo Smash Especial + Batata + Refri
               </h2>
-              <p id="promo-desc" class="text-[11px] text-orange-100/80 line-clamp-1 mb-1">
+              <p id="promo-desc" class="text-[11px] text-white/80 line-clamp-1 mb-1">
                 Duplo smash artesanal, batata crocante e refrigerante gelado
               </p>
               <p class="text-xs text-stone-300 line-through">
                 de R$ <span id="promo-old-price">38,90</span> por
               </p>
               <div class="flex items-baseline gap-1.5 mb-3">
-                <span id="promo-price" class="text-xl font-extrabold text-[#FFB300]">R$ 29,90</span>
-                <span id="promo-tag" class="text-[11px] text-amber-200 font-medium">• Oferta especial</span>
+                <span id="promo-price" class="theme-text-accent text-xl font-extrabold">R$ 29,90</span>
+                <span id="promo-tag" class="text-[11px] text-white/85 font-medium">• Oferta especial</span>
               </div>
-              <button type="button" onclick="addPromoToCart()" class="bg-[#FFB300] hover:bg-[#FFA000] active:scale-95 transition text-stone-950 font-extrabold text-xs px-3.5 py-2 rounded-xl shadow-md inline-flex items-center gap-1.5">
+              <button type="button" onclick="addPromoToCart()" class="theme-btn-accent active:scale-95 transition font-extrabold text-xs px-3.5 py-2 rounded-xl shadow-md inline-flex items-center gap-1.5">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M5 12h14" /><path d="M12 5v14" />
                 </svg>
                 <span>Aproveitar Promo</span>
               </button>
             </div>
-            <div class="w-28 h-28 sm:w-32 sm:h-32 shrink-0 rounded-2xl overflow-hidden border-2 border-amber-400/30 shadow-md bg-[#3E1E11]">
+            <div class="theme-promo-thumb w-28 h-28 sm:w-32 sm:h-32 shrink-0 rounded-2xl overflow-hidden border-2 shadow-md">
               <img id="promo-image" src="" alt="Promo do Dia" class="w-full h-full object-cover" />
             </div>
           </div>
@@ -176,7 +295,7 @@
             type="text"
             oninput="handleSearch(this.value)"
             placeholder="Buscar no cardápio..."
-            class="w-full bg-white border border-stone-200/90 focus:border-[#EA580C] focus:ring-2 focus:ring-orange-200 outline-none rounded-2xl pl-10 pr-9 py-2.5 text-sm text-stone-800 placeholder:text-stone-400 shadow-sm transition"
+            class="theme-focus-primary w-full bg-white border border-stone-200/90 outline-none rounded-2xl pl-10 pr-9 py-2.5 text-sm text-stone-800 placeholder:text-stone-400 shadow-sm transition"
           />
           <button id="clear-search-btn" type="button" onclick="clearSearch()" aria-label="Limpar busca" class="hidden absolute inset-y-0 right-3 flex items-center text-stone-400 hover:text-stone-600">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -186,25 +305,23 @@
         </div>
       </section>
 
-      <!-- Dynamic Horizontal Category Bar with Custom Vector SVG Illustrations -->
-      <section class="pt-3 pb-2">
-        <div id="category-carousel" class="drag-scroll flex items-center gap-2.5 overflow-x-auto no-scrollbar px-4 py-1">
-          <!-- Dynamically rendered only for categories with active products -->
-        </div>
+      <!-- Dynamic Horizontal Category Bar (Sticky on scroll) -->
+      <section id="category-sticky-bar" class="theme-shell sticky top-0 z-30 pt-2.5 pb-2 border-b border-stone-200/70 shadow-xs backdrop-blur-md">
+        <div id="category-carousel" class="drag-scroll flex items-center gap-2.5 overflow-x-auto no-scrollbar px-4 py-1"></div>
       </section>
 
-      <!-- Section: OS QUERIDINHOS DA CASA (Smooth horizontal scroll carousel with flame icon) -->
+      <!-- Section: OS QUERIDINHOS DA CASA -->
       <section id="bestsellers-section" class="pt-2 pb-3">
         <div class="px-4 flex items-center justify-between mb-2.5">
           <h3 class="text-sm font-extrabold uppercase tracking-wide text-stone-900 flex items-center gap-2">
-            <span class="w-6 h-6 rounded-lg bg-orange-100 text-[#EA580C] flex items-center justify-center shrink-0">
+            <span class="theme-bg-soft theme-text-primary w-6 h-6 rounded-lg flex items-center justify-center shrink-0">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
               </svg>
             </span>
             <span>OS QUERIDINHOS DA CASA</span>
           </h3>
-          <span class="text-[11px] font-semibold text-[#EA580C] inline-flex items-center gap-0.5">
+          <span class="theme-text-primary text-[11px] font-semibold inline-flex items-center gap-0.5">
             <span>Deslize</span>
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
               <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
@@ -212,22 +329,18 @@
           </span>
         </div>
 
-        <div id="bestsellers-list" class="drag-scroll flex overflow-x-auto gap-3 px-4 pb-2 no-scrollbar">
-          <!-- Horizontal cards rendered via JS -->
-        </div>
+        <div id="bestsellers-list" class="drag-scroll flex overflow-x-auto gap-3 px-4 pb-2 no-scrollbar"></div>
       </section>
 
       <!-- Categorized Menu Sections -->
-      <section id="menu-sections" class="px-4 pt-1 space-y-6">
-        <!-- Categories and items rendered via JS -->
-      </section>
+      <section id="menu-sections" class="px-4 pt-1 space-y-6"></section>
 
       <!-- Discreet Footer with Merchant Panel Link -->
       <footer class="px-4 pt-10 pb-6 text-center text-xs text-stone-400">
-        <p class="font-semibold text-stone-500" id="footer-store-info">Sabor da Vila • Nova Iguaçu, RJ</p>
+        <p class="font-semibold text-stone-500" id="footer-store-info">Cardápio Digital</p>
         <p class="mt-1">
-          Cardápio Digital Inteligente •
-          <button type="button" onclick="openAdminGate()" class="text-stone-500 hover:text-[#EA580C] underline decoration-stone-300 hover:decoration-[#EA580C] font-semibold transition cursor-pointer">
+          Sistema na Nuvem •
+          <button type="button" onclick="openAdminGate()" class="theme-hover-text-primary text-stone-500 underline decoration-stone-300 font-semibold transition cursor-pointer">
             Painel Lojista
           </button>
         </p>
@@ -238,37 +351,51 @@
     <!-- ==================== MERCHANT PANEL (PAINEL LOJISTA) ==================== -->
     <section id="admin-view" class="hidden flex-1 px-4 pt-4 pb-16 space-y-4">
 
-      <!-- PIN Lock Screen (No password hint displayed) -->
-      <div id="admin-lock-screen" class="bg-white rounded-2xl p-5 shadow-md border border-orange-100 text-center space-y-4 mt-4 animate-fade-in">
-        <div class="w-14 h-14 rounded-2xl bg-orange-100 text-[#EA580C] flex items-center justify-center mx-auto">
-          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-          </svg>
+      <!-- Supabase Auth Login Screen -->
+      <div id="admin-lock-screen" class="theme-border-soft bg-white rounded-2xl p-5 shadow-md border space-y-4 mt-4 animate-fade-in">
+        <div class="text-center space-y-2">
+          <div class="theme-bg-soft theme-text-primary w-14 h-14 rounded-2xl flex items-center justify-center mx-auto">
+            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          </div>
+          <h2 class="text-lg font-extrabold text-stone-900">Acesso do Lojista</h2>
+          <p class="text-xs text-stone-500">Entre com o e-mail e senha da sua loja para gerenciar o cardápio na nuvem.</p>
         </div>
-        <div>
-          <h2 class="text-lg font-extrabold text-stone-900">Acesso Restrito</h2>
-          <p class="text-xs text-stone-500 mt-1">Digite o PIN administrativo para gerenciar produtos, promoções e horários.</p>
-        </div>
-        <div class="max-w-[220px] mx-auto">
-          <input
-            id="admin-pin-input"
-            type="password"
-            inputmode="numeric"
-            maxlength="8"
-            placeholder="••••"
-            onkeydown="if(event.key==='Enter'){ event.preventDefault(); unlockAdmin(); }"
-            class="w-full text-center text-xl tracking-[0.4em] font-extrabold bg-stone-50 border border-stone-300 focus:border-[#EA580C] rounded-xl py-2.5 outline-none"
-          />
-        </div>
-        <div class="flex gap-2 justify-center pt-1">
-          <button type="button" onclick="switchToClient()" class="px-4 py-2.5 rounded-xl border border-stone-200 text-xs font-semibold text-stone-600 hover:bg-stone-50">
-            Voltar ao Cardápio
-          </button>
-          <button type="button" onclick="unlockAdmin()" class="px-5 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold shadow">
-            Entrar no Painel
-          </button>
-        </div>
+
+        <form onsubmit="unlockAdminWithSupabase(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">E-mail de Acesso</label>
+            <input
+              id="admin-email-input"
+              type="email"
+              required
+              placeholder="sua-loja@email.com"
+              class="theme-focus-primary w-full bg-stone-50 border border-stone-300 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1">Senha</label>
+            <input
+              id="admin-password-input"
+              type="password"
+              required
+              placeholder="••••••••"
+              class="theme-focus-primary w-full bg-stone-50 border border-stone-300 rounded-xl px-3.5 py-2.5 text-sm outline-none"
+            />
+          </div>
+
+          <div class="flex gap-2 pt-2">
+            <button type="button" onclick="switchToClient()" class="flex-1 py-2.5 rounded-xl border border-stone-200 text-xs font-semibold text-stone-600 hover:bg-stone-50">
+              Voltar ao Cardápio
+            </button>
+            <button id="admin-login-submit-btn" type="submit" class="theme-bg-primary theme-bg-primary-hover flex-1 py-2.5 rounded-xl text-white text-xs font-bold shadow">
+              Entrar no Painel
+            </button>
+          </div>
+        </form>
       </div>
 
       <!-- Unlocked Merchant Dashboard -->
@@ -276,23 +403,21 @@
 
         <!-- Admin Top Bar -->
         <div class="bg-stone-900 text-white rounded-2xl p-4 flex items-center justify-between gap-2 shadow">
-          <div>
-            <span class="text-[10px] uppercase tracking-wider font-bold text-amber-400">Modo Lojista Ativo</span>
-            <h2 class="text-base font-extrabold">Gestão da Loja & Cardápio</h2>
+          <div class="min-w-0">
+            <span class="theme-text-accent text-[10px] uppercase tracking-wider font-bold block">Conectado à Nuvem</span>
+            <h2 class="text-base font-extrabold truncate">Gestão da Loja & Cardápio</h2>
+            <p id="admin-logged-email" class="text-[10px] text-stone-400 truncate"></p>
           </div>
           <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
-            <button type="button" onclick="clearSampleProducts()" class="text-[10px] bg-red-500/20 hover:bg-red-500/30 border border-red-400/30 px-2.5 py-1.5 rounded-lg text-red-200 font-semibold">
-              Limpar Catálogo
-            </button>
-            <button type="button" onclick="resetDemoData()" class="text-[10px] bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg text-stone-200 font-medium">
-              Restaurar Exemplo
+            <button type="button" onclick="logoutSupabaseAdmin()" class="text-[10px] bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg text-stone-200 font-semibold">
+              Sair da Conta
             </button>
           </div>
         </div>
 
         <!-- Merchant Panel Sub-Tabs -->
-        <div class="grid grid-cols-3 gap-1.5 bg-orange-100/70 p-1 rounded-2xl border border-orange-200/70">
-          <button id="tab-btn-products" type="button" onclick="switchAdminTab('products')" class="py-2 rounded-xl text-xs font-bold bg-white text-[#EA580C] shadow-sm transition inline-flex items-center justify-center gap-1.5">
+        <div class="theme-bg-soft theme-border-soft grid grid-cols-3 gap-1.5 p-1 rounded-2xl border">
+          <button id="tab-btn-products" type="button" onclick="switchAdminTab('products')" class="theme-text-primary py-2 rounded-xl text-xs font-bold bg-white shadow-sm transition inline-flex items-center justify-center gap-1.5">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M3 11h18a1 1 0 0 1 1 1v.5a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 12.5V12a1 1 0 0 1 1-1Z" />
               <path d="M4 11C4 7.5 7.5 5 12 5s8 2.5 8 6" />
@@ -320,12 +445,12 @@
             <svg class="w-4 h-4 text-amber-700 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" />
             </svg>
-            <span><strong>Categorias inteligentes:</strong> Na vitrine pública aparecem apenas os ícones e seções das categorias que possuem <strong>pelo menos 1 produto ativo</strong>. Se você pausar ou excluir todos os itens de Açaí ou Pizza, eles somem da vitrine automaticamente.</span>
+            <span><strong>Categorias inteligentes:</strong> Na vitrine pública aparecem apenas os ícones e seções das categorias que possuem <strong>pelo menos 1 produto ativo</strong>.</span>
           </div>
 
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-extrabold text-stone-800">Itens Cadastrados</h3>
-            <button type="button" onclick="openProductFormModal()" class="bg-[#EA580C] hover:bg-[#C2410C] active:scale-95 transition text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow inline-flex items-center gap-1.5">
+            <button type="button" onclick="openProductFormModal()" class="theme-bg-primary theme-bg-primary-hover active:scale-95 transition text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow inline-flex items-center gap-1.5">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M5 12h14" /><path d="M12 5v14" />
               </svg>
@@ -342,13 +467,11 @@
               type="text"
               oninput="renderAdminProducts()"
               placeholder="Filtrar produtos cadastrados..."
-              class="w-full bg-white border border-stone-200 focus:border-[#EA580C] rounded-xl pl-8 pr-3 py-2 text-xs outline-none"
+              class="theme-focus-primary w-full bg-white border border-stone-200 rounded-xl pl-8 pr-3 py-2 text-xs outline-none"
             />
           </div>
 
-          <div id="admin-products-list" class="space-y-2.5">
-            <!-- Product items rendered via JS -->
-          </div>
+          <div id="admin-products-list" class="space-y-2.5"></div>
         </div>
 
         <!-- TAB 2: PROMO BANNER -->
@@ -356,59 +479,59 @@
           <div class="flex items-center justify-between border-b border-stone-100 pb-2">
             <h3 class="text-sm font-extrabold text-stone-900">Configurar Promo do Dia</h3>
             <label class="flex items-center gap-1.5 text-xs font-bold text-stone-700 cursor-pointer">
-              <input id="cfg-promo-active" type="checkbox" class="w-4 h-4 accent-[#EA580C] rounded" />
+              <input id="cfg-promo-active" type="checkbox" class="theme-accent-checkbox w-4 h-4 rounded" />
               <span>Exibir Banner</span>
             </label>
           </div>
 
           <div>
             <label class="block text-xs font-bold text-stone-700 mb-1">Título da Promoção</label>
-            <input id="cfg-promo-title" type="text" class="w-full border border-stone-300 rounded-xl px-3 py-2 text-sm focus:border-[#EA580C] outline-none" />
+            <input id="cfg-promo-title" type="text" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-2 text-sm outline-none" />
           </div>
 
           <div>
             <label class="block text-xs font-bold text-stone-700 mb-1">Subtítulo / Descrição Curta</label>
-            <input id="cfg-promo-desc" type="text" placeholder="Ex: Duplo smash artesanal, batata crocante e refri" class="w-full border border-stone-300 rounded-xl px-3 py-2 text-sm focus:border-[#EA580C] outline-none" />
+            <input id="cfg-promo-desc" type="text" placeholder="Ex: Duplo smash artesanal, batata crocante e refri" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-2 text-sm outline-none" />
           </div>
 
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-bold text-stone-700 mb-1">Preço Original (De R$)</label>
-              <input id="cfg-promo-old-price" type="number" step="0.01" class="w-full border border-stone-300 rounded-xl px-3 py-2 text-sm focus:border-[#EA580C] outline-none" />
+              <input id="cfg-promo-old-price" type="number" step="0.01" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-2 text-sm outline-none" />
             </div>
             <div>
               <label class="block text-xs font-bold text-stone-700 mb-1">Preço Promocional (Por R$)</label>
-              <input id="cfg-promo-price" type="number" step="0.01" class="w-full border border-stone-300 rounded-xl px-3 py-2 text-sm focus:border-[#EA580C] outline-none" />
+              <input id="cfg-promo-price" type="number" step="0.01" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-2 text-sm outline-none" />
             </div>
           </div>
 
           <div>
             <label class="block text-xs font-bold text-stone-700 mb-1">Etiqueta de Destaque</label>
-            <input id="cfg-promo-tag" type="text" placeholder="Ex: • Oferta especial" class="w-full border border-stone-300 rounded-xl px-3 py-2 text-sm focus:border-[#EA580C] outline-none" />
+            <input id="cfg-promo-tag" type="text" placeholder="Ex: • Oferta especial" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-2 text-sm outline-none" />
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-stone-700 mb-1">Foto da Promoção (Enviar do dispositivo)</label>
-            <input type="file" accept="image/*" onchange="handleImageUpload(event, 'cfg-promo-image')" class="block w-full text-xs text-stone-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-orange-50 file:text-[#EA580C] hover:file:bg-orange-100" />
+            <label class="block text-xs font-bold text-stone-700 mb-1">Foto da Promoção (Envia para a nuvem)</label>
+            <input type="file" accept="image/*" onchange="handleCloudImageUpload(event, 'cfg-promo-image', 'promos')" class="block w-full text-xs text-stone-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-stone-100 file:text-stone-700 hover:file:bg-stone-200" />
             <input id="cfg-promo-image" type="hidden" />
           </div>
 
-          <button type="button" onclick="savePromoSettings()" class="w-full bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-xs py-3 rounded-xl shadow transition">
+          <button id="save-promo-btn" type="button" onclick="savePromoSettings()" class="theme-bg-primary theme-bg-primary-hover w-full text-white font-bold text-xs py-3 rounded-xl shadow transition">
             Salvar Banner Promocional
           </button>
         </div>
 
-        <!-- TAB 3: STORE, SCHEDULE, PICKUP ADDRESS & NEIGHBORHOODS -->
+        <!-- TAB 3: STORE, THEME, SCHEDULE, PICKUP ADDRESS & NEIGHBORHOODS -->
         <div id="admin-tab-settings" class="hidden space-y-4">
           <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/80 space-y-3.5">
             <h3 class="text-sm font-extrabold text-stone-900 border-b border-stone-100 pb-2">Dados Gerais & Logo da Loja</h3>
 
             <!-- Logo Upload / Preview / Remove -->
-            <div class="bg-orange-50/60 border border-orange-200/70 rounded-2xl p-3 space-y-2.5">
+            <div class="theme-bg-soft-subtle theme-border-soft border rounded-2xl p-3 space-y-2.5">
               <div class="flex items-center gap-3">
-                <div class="w-14 h-14 rounded-2xl bg-[#2B160D] border-2 border-amber-400/80 flex items-center justify-center overflow-hidden shrink-0 shadow-xs">
+                <div class="theme-logo-frame w-14 h-14 rounded-2xl border-2 flex items-center justify-center overflow-hidden shrink-0 shadow-xs">
                   <img id="cfg-logo-preview-img" src="" alt="Prévia da logo" class="hidden w-full h-full object-cover" />
-                  <svg id="cfg-logo-preview-svg" class="w-7 h-7 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg id="cfg-logo-preview-svg" class="theme-logo-icon w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M3 11h18a1 1 0 0 1 1 1v.5a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 12.5V12a1 1 0 0 1 1-1Z" />
                     <path d="M4 11C4 7.5 7.5 5 12 5s8 2.5 8 6" />
                     <path d="M3 17h18" />
@@ -428,33 +551,29 @@
                 type="file"
                 accept="image/*"
                 onchange="handleStoreLogoUpload(event)"
-                class="block w-full text-xs text-stone-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-orange-100 file:text-[#EA580C] hover:file:bg-orange-200 cursor-pointer"
+                class="block w-full text-xs text-stone-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-white file:text-stone-800 hover:file:bg-stone-100 cursor-pointer"
               />
               <input id="cfg-store-logo" type="hidden" />
             </div>
 
             <div>
               <label class="block text-xs font-bold text-stone-700 mb-1">Nome da Loja</label>
-              <input id="cfg-store-name" type="text" class="w-full border border-stone-300 rounded-xl px-3 py-2 text-sm focus:border-[#EA580C] outline-none" />
+              <input id="cfg-store-name" type="text" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-2 text-sm outline-none" />
             </div>
 
             <div>
               <label class="block text-xs font-bold text-stone-700 mb-1">Subtítulo / Slogan</label>
-              <input id="cfg-store-subtitle" type="text" class="w-full border border-stone-300 rounded-xl px-3 py-2 text-sm focus:border-[#EA580C] outline-none" />
+              <input id="cfg-store-subtitle" type="text" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-2 text-sm outline-none" />
             </div>
 
-            <div class="grid grid-cols-3 gap-2.5">
+            <div class="grid grid-cols-2 gap-2.5">
               <div>
-                <label class="block text-[11px] font-bold text-stone-700 mb-1">WhatsApp</label>
-                <input id="cfg-store-whatsapp" type="text" placeholder="5521999999999" class="w-full border border-stone-300 rounded-xl px-2.5 py-2 text-xs focus:border-[#EA580C] outline-none" />
+                <label class="block text-[11px] font-bold text-stone-700 mb-1">WhatsApp (com DDD)</label>
+                <input id="cfg-store-whatsapp" type="text" placeholder="5521999999999" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-2.5 py-2 text-xs outline-none" />
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-stone-700 mb-1">Taxa Padrão (R$)</label>
-                <input id="cfg-delivery-fee" type="number" step="0.50" class="w-full border border-stone-300 rounded-xl px-2.5 py-2 text-xs focus:border-[#EA580C] outline-none" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-stone-700 mb-1">PIN Painel</label>
-                <input id="cfg-admin-pin" type="text" inputmode="numeric" maxlength="8" placeholder="Novo PIN" class="w-full border border-stone-300 rounded-xl px-2.5 py-2 text-xs font-bold focus:border-[#EA580C] outline-none" />
+                <input id="cfg-delivery-fee" type="number" step="0.50" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-2.5 py-2 text-xs outline-none" />
               </div>
             </div>
 
@@ -464,24 +583,38 @@
                 id="cfg-pickup-address"
                 type="text"
                 placeholder="Ex: Rua Dr. Barros Júnior, 450 - Centro, Nova Iguaçu - RJ"
-                class="w-full border border-stone-300 rounded-xl px-3 py-2 text-xs focus:border-[#EA580C] outline-none"
+                class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-2 text-xs outline-none"
               />
-              <p class="text-[10px] text-stone-400 mt-1">Exibido para o cliente ao escolher "Retirar no Local" e incluído no resumo do WhatsApp.</p>
             </div>
           </div>
 
-          <!-- Delivery Neighborhoods (Bairros Atendidos) -->
+          <!-- Store Visual Theme Selector -->
           <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/80 space-y-3">
             <div class="border-b border-stone-100 pb-2">
               <h3 class="text-sm font-extrabold text-stone-900 flex items-center gap-1.5">
-                <svg class="w-4 h-4 text-[#EA580C]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <svg class="theme-text-primary w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/>
+                  <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>
+                </svg>
+                <span>Tema & Cores do Cardápio</span>
+              </h3>
+              <p class="text-[11px] text-stone-500 mt-0.5">
+                Escolha a paleta que combina com o ramo da sua loja.
+              </p>
+            </div>
+
+            <div id="theme-selector-grid" class="grid grid-cols-1 gap-2"></div>
+          </div>
+
+          <!-- Delivery Neighborhoods -->
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/80 space-y-3">
+            <div class="border-b border-stone-100 pb-2">
+              <h3 class="text-sm font-extrabold text-stone-900 flex items-center gap-1.5">
+                <svg class="theme-text-primary w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
                 </svg>
                 <span>Bairros Atendidos para Entrega</span>
               </h3>
-              <p class="text-[11px] text-stone-500 mt-0.5">
-                Se houver bairros cadastrados, o cliente escolhe na lista ao pedir entrega. Se deixar vazio, a entrega fica indisponível.
-              </p>
             </div>
 
             <div class="flex items-center gap-1.5">
@@ -490,7 +623,7 @@
                 type="text"
                 onkeydown="if(event.key==='Enter'){ event.preventDefault(); addNeighborhood(); }"
                 placeholder="Nome do bairro (Ex: Centro)"
-                class="flex-1 min-w-0 border border-stone-300 focus:border-[#EA580C] rounded-xl px-3 py-2 text-xs outline-none"
+                class="theme-focus-primary flex-1 min-w-0 border border-stone-300 rounded-xl px-3 py-2 text-xs outline-none"
               />
               <input
                 id="new-neighborhood-fee"
@@ -498,37 +631,32 @@
                 step="0.50"
                 min="0"
                 placeholder="Taxa R$"
-                class="w-20 border border-stone-300 focus:border-[#EA580C] rounded-xl px-2.5 py-2 text-xs outline-none"
+                class="theme-focus-primary w-20 border border-stone-300 rounded-xl px-2.5 py-2 text-xs outline-none"
               />
-              <button type="button" onclick="addNeighborhood()" class="shrink-0 bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-extrabold px-3 py-2 rounded-xl shadow-2xs transition">
+              <button type="button" onclick="addNeighborhood()" class="theme-bg-primary theme-bg-primary-hover shrink-0 text-white text-xs font-extrabold px-3 py-2 rounded-xl shadow-2xs transition">
                 Adicionar
               </button>
             </div>
 
-            <div id="neighborhoods-editor-list" class="space-y-2">
-              <!-- Neighborhood rows rendered via JS -->
-            </div>
+            <div id="neighborhoods-editor-list" class="space-y-2"></div>
           </div>
 
           <!-- 7-Day Weekly Schedule -->
           <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/80 space-y-3">
             <div class="border-b border-stone-100 pb-2">
               <h3 class="text-sm font-extrabold text-stone-900 flex items-center gap-1.5">
-                <svg class="w-4 h-4 text-[#EA580C]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <svg class="theme-text-primary w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
                 </svg>
                 <span>Horários de Funcionamento (Dinâmico)</span>
               </h3>
-              <p class="text-[11px] text-stone-500 mt-0.5">O indicador no topo do site atualiza automaticamente conforme o dia e o relógio.</p>
             </div>
 
-            <div id="weekly-schedule-editor" class="space-y-2">
-              <!-- Monday to Sunday rows generated via JS -->
-            </div>
+            <div id="weekly-schedule-editor" class="space-y-2"></div>
           </div>
 
-          <button type="button" onclick="saveStoreSettings()" class="w-full bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-xs py-3.5 rounded-xl shadow transition">
-            Salvar Configurações e Horários
+          <button id="save-settings-btn" type="button" onclick="saveStoreSettings()" class="theme-bg-primary theme-bg-primary-hover w-full text-white font-bold text-xs py-3.5 rounded-xl shadow transition">
+            Salvar Configurações na Nuvem
           </button>
         </div>
 
@@ -536,8 +664,8 @@
     </section>
 
     <!-- ==================== STICKY BOTTOM CART BAR ==================== -->
-    <div id="bottom-cart-bar" class="hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] bg-[#FFF9F2]/95 backdrop-blur-md border-t border-orange-200/80 px-4 pt-2.5 pb-3 z-30 shadow-[0_-6px_20px_rgba(0,0,0,0.06)]">
-      <button type="button" onclick="openCartDrawer()" class="w-full bg-gradient-to-r from-[#EA580C] to-[#C2410C] hover:brightness-105 active:scale-[0.99] transition text-white rounded-2xl py-3 px-4 shadow-lg shadow-orange-600/25 flex flex-col items-center justify-center">
+    <div id="bottom-cart-bar" class="theme-cart-bar hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] backdrop-blur-md border-t px-4 pt-2.5 pb-3 z-30 shadow-[0_-6px_20px_rgba(0,0,0,0.06)]">
+      <button type="button" onclick="openCartDrawer()" class="theme-cart-btn w-full hover:brightness-105 active:scale-[0.99] transition text-white rounded-2xl py-3 px-4 shadow-lg flex flex-col items-center justify-center">
         <div class="flex items-center justify-center gap-2 text-sm font-extrabold tracking-tight">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="8" cy="21" r="1" /><circle cx="19" cy="21" r="1" />
@@ -548,13 +676,13 @@
             <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
           </svg>
         </div>
-        <span class="text-[11px] font-medium text-orange-100 mt-0.5">Finalizar no WhatsApp</span>
+        <span class="text-[11px] font-medium text-white/85 mt-0.5">Finalizar no WhatsApp</span>
       </button>
     </div>
 
     <!-- ==================== PRODUCT DETAIL & PAID ADD-ONS MODAL ==================== -->
     <div id="product-detail-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center">
-      <div class="bg-[#FFF9F2] w-full max-w-[480px] rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-slide-up">
+      <div class="theme-shell w-full max-w-[480px] rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-slide-up">
         <div class="relative h-52 w-full bg-stone-200 shrink-0">
           <img id="detail-img" src="" alt="Produto" class="w-full h-full object-cover" />
           <button type="button" onclick="closeProductDetailModal()" aria-label="Fechar detalhes" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80">
@@ -562,7 +690,7 @@
               <path d="M18 6 6 18" /><path d="m6 6 12 12" />
             </svg>
           </button>
-          <span id="detail-bestseller-tag" class="hidden absolute bottom-3 left-3 bg-[#FFB300] text-stone-950 text-xs font-extrabold px-3 py-1 rounded-full shadow inline-flex items-center gap-1">
+          <span id="detail-bestseller-tag" class="theme-btn-accent hidden absolute bottom-3 left-3 text-xs font-extrabold px-3 py-1 rounded-full shadow inline-flex items-center gap-1">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
             </svg>
@@ -574,25 +702,22 @@
           <div>
             <div class="flex items-start justify-between gap-2">
               <h3 id="detail-name" class="text-lg font-extrabold text-stone-900">Nome do Item</h3>
-              <span id="detail-base-price" class="text-base font-extrabold text-[#EA580C] shrink-0">R$ 0,00</span>
+              <span id="detail-base-price" class="theme-text-primary text-base font-extrabold shrink-0">R$ 0,00</span>
             </div>
             <p id="detail-desc" class="text-xs text-stone-600 mt-1 leading-relaxed">Descrição detalhada</p>
           </div>
 
-          <!-- Paid Add-ons (Shown ONLY when product has add-ons configured) -->
           <div id="detail-addons-wrapper" class="hidden bg-white rounded-2xl p-3.5 border border-stone-200/80 space-y-2.5">
             <div class="flex items-center justify-between">
               <span id="detail-addons-title" class="text-xs font-extrabold uppercase tracking-wide text-stone-800">Adicionais Extras</span>
               <span class="text-[11px] text-stone-400 font-medium">Opcional</span>
             </div>
-            <div id="detail-addons-list" class="space-y-2">
-              <!-- Add-on checkboxes rendered via JS -->
-            </div>
+            <div id="detail-addons-list" class="space-y-2"></div>
           </div>
 
           <div>
             <label class="block text-xs font-extrabold text-stone-800 mb-1.5">Alguma observação?</label>
-            <textarea id="detail-notes" rows="2" placeholder="Ex: Tirar cebola, ponto da carne, maionese à parte..." class="w-full bg-white border border-stone-200 focus:border-[#EA580C] rounded-xl p-2.5 text-xs outline-none resize-none"></textarea>
+            <textarea id="detail-notes" rows="2" placeholder="Ex: Tirar cebola, ponto da carne, maionese à parte..." class="theme-focus-primary w-full bg-white border border-stone-200 rounded-xl p-2.5 text-xs outline-none resize-none"></textarea>
           </div>
         </div>
 
@@ -602,13 +727,13 @@
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14" /></svg>
             </button>
             <span id="detail-qty" class="w-8 text-center text-sm font-extrabold">1</span>
-            <button type="button" onclick="changeDetailQty(1)" aria-label="Aumentar" class="w-8 h-8 rounded-lg bg-white text-[#EA580C] font-extrabold shadow-2xs active:scale-95 flex items-center justify-center">
+            <button type="button" onclick="changeDetailQty(1)" aria-label="Aumentar" class="theme-text-primary w-8 h-8 rounded-lg bg-white font-extrabold shadow-2xs active:scale-95 flex items-center justify-center">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg>
             </button>
           </div>
 
-          <button type="button" onclick="confirmAddFromDetail()" class="flex-1 bg-[#FFB300] hover:bg-[#FFA000] active:scale-[0.99] text-stone-950 font-extrabold text-sm py-3 px-4 rounded-xl shadow-md flex items-center justify-between">
-            <span>Adicionar</span>
+          <button id="detail-confirm-btn" type="button" onclick="confirmAddFromDetail()" class="theme-btn-accent flex-1 active:scale-[0.99] font-extrabold text-sm py-3 px-4 rounded-xl shadow-md flex items-center justify-between">
+            <span id="detail-confirm-label">Adicionar</span>
             <span id="detail-total-btn">R$ 0,00</span>
           </button>
         </div>
@@ -617,9 +742,9 @@
 
     <!-- ==================== CART DRAWER & WHATSAPP CHECKOUT ==================== -->
     <div id="cart-drawer" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center">
-      <div class="bg-[#FFF9F2] w-full max-w-[480px] rounded-t-3xl sm:rounded-3xl h-[92vh] sm:h-[88vh] flex flex-col overflow-hidden shadow-2xl animate-slide-up">
+      <div class="theme-shell w-full max-w-[480px] rounded-t-3xl sm:rounded-3xl h-[92vh] sm:h-[88vh] flex flex-col overflow-hidden shadow-2xl animate-slide-up">
 
-        <div class="bg-[#EA580C] text-white px-4 py-3.5 flex items-center justify-between shrink-0">
+        <div class="theme-bg-primary text-white px-4 py-3.5 flex items-center justify-between shrink-0">
           <div class="flex items-center gap-2">
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="8" cy="21" r="1" /><circle cx="19" cy="21" r="1" />
@@ -635,48 +760,40 @@
         </div>
 
         <div class="flex-1 overflow-y-auto p-4 space-y-4">
-
-          <!-- Empty State -->
           <div id="cart-empty-state" class="hidden text-center py-12 space-y-3">
-            <div class="w-16 h-16 rounded-2xl bg-orange-100 text-[#EA580C] flex items-center justify-center mx-auto">
+            <div class="theme-bg-soft theme-text-primary w-16 h-16 rounded-2xl flex items-center justify-center mx-auto">
               <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" />
               </svg>
             </div>
             <h4 class="font-extrabold text-stone-800 text-base">Sua sacola está vazia</h4>
-            <p class="text-xs text-stone-500 max-w-[240px] mx-auto">Escolha um dos nossos lanches, pizzas ou açaís no cardápio!</p>
-            <button type="button" onclick="closeCartDrawer()" class="bg-[#EA580C] text-white text-xs font-bold px-5 py-2.5 rounded-xl shadow">
+            <p class="text-xs text-stone-500 max-w-[240px] mx-auto">Escolha um dos nossos itens no cardápio!</p>
+            <button type="button" onclick="closeCartDrawer()" class="theme-bg-primary text-white text-xs font-bold px-5 py-2.5 rounded-xl shadow">
               Ver Cardápio
             </button>
           </div>
 
-          <!-- Filled Cart + Delivery/Pickup Checkout -->
           <div id="cart-filled-content" class="space-y-4">
-
-            <!-- Cart Items -->
             <div class="bg-white rounded-2xl p-3.5 border border-stone-200/80 space-y-3">
               <div class="flex items-center justify-between border-b border-stone-100 pb-2">
                 <span class="text-xs font-extrabold uppercase tracking-wide text-stone-700">Itens Escolhidos</span>
                 <button type="button" onclick="clearCart()" class="text-[11px] font-semibold text-red-600 hover:underline">Limpar sacola</button>
               </div>
-              <div id="cart-items-container" class="divide-y divide-stone-100">
-                <!-- Cart items rendered via JS -->
-              </div>
+              <div id="cart-items-container" class="divide-y divide-stone-100"></div>
             </div>
 
-            <!-- Fulfillment Mode: Delivery vs. Pickup -->
             <div class="bg-white rounded-2xl p-3.5 border border-stone-200/80 space-y-2.5">
               <span class="block text-xs font-extrabold uppercase tracking-wide text-stone-700">Como deseja receber?</span>
               <div class="grid grid-cols-2 gap-2">
-                <button type="button" id="delivery-opt-delivery" onclick="setDeliveryType('delivery')" class="p-2.5 rounded-xl border-2 border-[#EA580C] bg-orange-50/70 text-left transition">
+                <button type="button" id="delivery-opt-delivery" onclick="setDeliveryType('delivery')" class="theme-border-primary theme-bg-soft-subtle p-2.5 rounded-xl border-2 text-left transition">
                   <div class="text-xs font-extrabold text-stone-900 flex items-center gap-1.5">
-                    <svg class="w-4 h-4 text-[#EA580C]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg class="theme-text-primary w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                       <circle cx="18.5" cy="17.5" r="3.5" /><circle cx="5.5" cy="17.5" r="3.5" />
                       <circle cx="15" cy="5" r="1" /><path d="M12 17.5V14l-3-3 4-3 2 3h2" />
                     </svg>
                     <span>Entrega</span>
                   </div>
-                  <div id="cart-delivery-fee-label" class="text-[11px] text-[#EA580C] font-semibold mt-0.5">Bairros selecionados</div>
+                  <div id="cart-delivery-fee-label" class="theme-text-primary text-[11px] font-semibold mt-0.5">Bairros selecionados</div>
                 </button>
                 <button type="button" id="delivery-opt-pickup" onclick="setDeliveryType('pickup')" class="p-2.5 rounded-xl border border-stone-200 bg-white text-left transition">
                   <div class="text-xs font-extrabold text-stone-900 flex items-center gap-1.5">
@@ -693,16 +810,14 @@
               </div>
             </div>
 
-            <!-- Customer Details -->
             <div class="bg-white rounded-2xl p-3.5 border border-stone-200/80 space-y-3">
               <span class="block text-xs font-extrabold uppercase tracking-wide text-stone-700">Seus Dados</span>
 
               <div>
                 <label class="block text-[11px] font-bold text-stone-600 mb-1">Seu Nome *</label>
-                <input id="checkout-name" type="text" oninput="clearFieldError(this); updateWhatsAppPreview();" placeholder="Ex: Carlos Silva" class="w-full border border-stone-300 focus:border-[#EA580C] rounded-xl px-3 py-2 text-xs outline-none transition" />
+                <input id="checkout-name" type="text" oninput="clearFieldError(this); updateWhatsAppPreview();" placeholder="Ex: Carlos Silva" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-2 text-xs outline-none transition" />
               </div>
 
-              <!-- Delivery Address Section (Shown when Delivery is selected) -->
               <div id="checkout-address-group" class="space-y-2.5">
                 <div id="checkout-no-neighborhoods-alert" class="hidden bg-red-50 border border-red-200 rounded-xl p-2.5 text-[11px] text-red-700 font-semibold">
                   No momento não há bairros de entrega cadastrados. Selecione <strong>Retirada</strong> para concluir seu pedido.
@@ -714,61 +829,52 @@
                     <select
                       id="checkout-neighborhood-select"
                       onchange="clearFieldError(this); renderCartDrawer();"
-                      class="w-full border border-stone-300 focus:border-[#EA580C] rounded-xl px-3 py-2 text-xs bg-white outline-none font-semibold transition"
-                    >
-                      <!-- Neighborhood options rendered via JS -->
-                    </select>
+                      class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-2 text-xs bg-white outline-none font-semibold transition"
+                    ></select>
                   </div>
 
                   <div class="grid grid-cols-3 gap-2">
                     <div class="col-span-2">
                       <label class="block text-[11px] font-bold text-stone-600 mb-1">Rua / Avenida *</label>
-                      <input id="checkout-street" type="text" oninput="clearFieldError(this); updateWhatsAppPreview();" placeholder="Ex: Rua Getúlio Vargas" class="w-full border border-stone-300 focus:border-[#EA580C] rounded-xl px-3 py-2 text-xs outline-none transition" />
+                      <input id="checkout-street" type="text" oninput="clearFieldError(this); updateWhatsAppPreview();" placeholder="Ex: Rua Getúlio Vargas" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-2 text-xs outline-none transition" />
                     </div>
                     <div>
                       <label class="block text-[11px] font-bold text-stone-600 mb-1">Número *</label>
-                      <input id="checkout-number" type="text" oninput="clearFieldError(this); updateWhatsAppPreview();" placeholder="120" class="w-full border border-stone-300 focus:border-[#EA580C] rounded-xl px-3 py-2 text-xs outline-none transition" />
+                      <input id="checkout-number" type="text" oninput="clearFieldError(this); updateWhatsAppPreview();" placeholder="120" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-2 text-xs outline-none transition" />
                     </div>
                   </div>
 
                   <div>
                     <label class="block text-[11px] font-bold text-stone-600 mb-1">Complemento / Referência (Opcional)</label>
-                    <input id="checkout-complement" type="text" oninput="updateWhatsAppPreview()" placeholder="Ex: Casa 2, Apt 101, próximo à praça" class="w-full border border-stone-300 focus:border-[#EA580C] rounded-xl px-3 py-2 text-xs outline-none transition" />
+                    <input id="checkout-complement" type="text" oninput="updateWhatsAppPreview()" placeholder="Ex: Casa 2, Apt 101, próximo à praça" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-2 text-xs outline-none transition" />
                   </div>
                 </div>
               </div>
 
-              <!-- Pickup Address Card (Shown when Pickup / Retirada is selected) -->
-              <div id="checkout-pickup-group" class="hidden bg-orange-50/80 border border-orange-200 rounded-xl p-3 space-y-1">
-                <span class="block text-[11px] font-extrabold uppercase tracking-wide text-[#EA580C]">Endereço de Retirada</span>
+              <div id="checkout-pickup-group" class="theme-bg-soft-subtle theme-border-soft hidden border rounded-xl p-3 space-y-1">
+                <span class="theme-text-primary block text-[11px] font-extrabold uppercase tracking-wide">Endereço de Retirada</span>
                 <p id="checkout-pickup-address-text" class="text-xs font-bold text-stone-800 leading-relaxed">
                   Endereço de retirada não informado pela loja.
                 </p>
               </div>
 
-              <!-- Payment Method -->
               <div>
                 <label class="block text-[11px] font-bold text-stone-600 mb-1">Forma de Pagamento *</label>
-                <select id="checkout-payment" onchange="toggleChangeField(); updateWhatsAppPreview();" class="w-full border border-stone-300 focus:border-[#EA580C] rounded-xl px-3 py-2 text-xs bg-white outline-none font-semibold">
+                <select id="checkout-payment" onchange="toggleChangeField(); updateWhatsAppPreview();" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-2 text-xs bg-white outline-none font-semibold">
                   <option value="Pix (Chave na entrega/WhatsApp)">Pix</option>
                   <option value="Cartão de Crédito / Débito (Maquininha)">Cartão na Entrega</option>
                   <option value="Dinheiro">Dinheiro</option>
                 </select>
               </div>
 
-              <!-- Change Field (If Cash) -->
               <div id="checkout-change-group" class="hidden">
                 <label class="block text-[11px] font-bold text-stone-600 mb-1">Troco para quanto?</label>
-                <input id="checkout-change" type="text" oninput="updateWhatsAppPreview()" placeholder="Ex: Troco para R$ 50,00 (ou Sem troco)" class="w-full border border-stone-300 focus:border-[#EA580C] rounded-xl px-3 py-2 text-xs outline-none" />
+                <input id="checkout-change" type="text" oninput="updateWhatsAppPreview()" placeholder="Ex: Troco para R$ 50,00 (ou Sem troco)" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-2 text-xs outline-none" />
               </div>
 
-              <!-- Inline Validation Feedback Banner -->
-              <div id="checkout-validation-alert" class="hidden bg-red-50 border border-red-200 text-red-700 rounded-xl p-2.5 text-[11px] font-bold">
-                <!-- Validation error message populated via JS -->
-              </div>
+              <div id="checkout-validation-alert" class="hidden bg-red-50 border border-red-200 text-red-700 rounded-xl p-2.5 text-[11px] font-bold"></div>
             </div>
 
-            <!-- Order Summary -->
             <div class="bg-white rounded-2xl p-3.5 border border-stone-200/80 space-y-1.5 text-xs">
               <div class="flex justify-between text-stone-600">
                 <span>Subtotal dos itens</span>
@@ -780,11 +886,10 @@
               </div>
               <div class="flex justify-between text-sm font-extrabold text-stone-900 pt-2 border-t border-stone-100">
                 <span>Total a pagar</span>
-                <span id="summary-total" class="text-[#EA580C]">R$ 0,00</span>
+                <span id="summary-total" class="theme-text-primary">R$ 0,00</span>
               </div>
             </div>
 
-            <!-- WhatsApp Message Preview -->
             <div class="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-3 space-y-1.5">
               <div class="flex items-center justify-between">
                 <span class="text-[11px] font-extrabold text-emerald-900">Prévia da mensagem no WhatsApp:</span>
@@ -795,7 +900,6 @@
           </div>
         </div>
 
-        <!-- Finish on WhatsApp Button -->
         <div id="cart-footer-action" class="p-4 bg-white border-t border-stone-200 shrink-0">
           <button id="submit-whatsapp-btn" type="button" onclick="submitOrderToWhatsApp()" class="w-full bg-[#25D366] hover:bg-[#20bd5a] active:scale-[0.99] transition text-white font-extrabold text-sm py-3.5 px-4 rounded-2xl shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2">
             <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z"/></svg>
@@ -888,13 +992,13 @@
 
           <div>
             <label class="block text-xs font-bold text-stone-700 mb-1">Nome do Item *</label>
-            <input id="prod-name" type="text" required placeholder="Ex: Smash Duplo Bacon / Açaí 500ml / Pizza Calabresa" class="w-full border border-stone-300 rounded-xl px-3 py-2 text-sm focus:border-[#EA580C] outline-none" />
+            <input id="prod-name" type="text" required placeholder="Ex: Smash Duplo Bacon / Açaí 500ml / Pizza Calabresa" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-2 text-sm outline-none" />
           </div>
 
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-bold text-stone-700 mb-1">Categoria *</label>
-              <select id="prod-category" class="w-full border border-stone-300 rounded-xl px-3 py-2 text-sm bg-white focus:border-[#EA580C] outline-none">
+              <select id="prod-category" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-2 text-sm bg-white outline-none">
                 <option value="Burgers">Burgers</option>
                 <option value="Combos">Combos</option>
                 <option value="Pizzas">Pizzas</option>
@@ -908,42 +1012,39 @@
             </div>
             <div>
               <label class="block text-xs font-bold text-stone-700 mb-1">Preço (R$) *</label>
-              <input id="prod-price" type="number" step="0.01" required placeholder="26.90" class="w-full border border-stone-300 rounded-xl px-3 py-2 text-sm focus:border-[#EA580C] outline-none" />
+              <input id="prod-price" type="number" step="0.01" required placeholder="26.90" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-2 text-sm outline-none" />
             </div>
           </div>
 
           <div>
             <label class="block text-xs font-bold text-stone-700 mb-1">Descrição / Ingredientes *</label>
-            <textarea id="prod-desc" rows="2" required placeholder="Descreva os ingredientes, tamanho ou acompanhamentos..." class="w-full border border-stone-300 rounded-xl px-3 py-2 text-xs focus:border-[#EA580C] outline-none resize-none"></textarea>
+            <textarea id="prod-desc" rows="2" required placeholder="Descreva os ingredientes, tamanho ou acompanhamentos..." class="theme-focus-primary w-full border border-stone-300 rounded-xl p-3 py-2 text-xs outline-none resize-none"></textarea>
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-stone-700 mb-1">Foto do Produto (Upload ou URL)</label>
-            <input type="file" accept="image/*" onchange="handleImageUpload(event, 'prod-image')" class="block w-full text-xs text-stone-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-orange-50 file:text-[#EA580C] hover:file:bg-orange-100 mb-1.5" />
-            <input id="prod-image" type="text" placeholder="URL da imagem ou deixe em branco para foto padrão da categoria" class="w-full border border-stone-300 rounded-xl px-3 py-1.5 text-xs focus:border-[#EA580C] outline-none" />
+            <label class="block text-xs font-bold text-stone-700 mb-1">Foto do Produto (Envia para a nuvem)</label>
+            <input type="file" accept="image/*" onchange="handleCloudImageUpload(event, 'prod-image', 'produtos')" class="block w-full text-xs text-stone-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-stone-100 file:text-stone-700 hover:file:bg-stone-200 mb-1.5" />
+            <input id="prod-image" type="text" placeholder="Link automático após upload ou deixe em branco para foto padrão" class="theme-focus-primary w-full border border-stone-300 rounded-xl px-3 py-1.5 text-xs outline-none" />
           </div>
 
-          <!-- Dynamic Paid Add-ons Editor -->
-          <div class="bg-orange-50/60 border border-orange-200/80 rounded-2xl p-3 space-y-2.5">
+          <div class="theme-bg-soft-subtle theme-border-soft border rounded-2xl p-3 space-y-2.5">
             <div class="flex items-center justify-between gap-2">
               <div>
                 <span class="block text-xs font-extrabold text-stone-800">Adicionais / Extras do Item</span>
                 <span class="block text-[10px] text-stone-500">Opcional. Se deixar vazio, o cliente não verá extras neste item.</span>
               </div>
-              <button type="button" onclick="addAdminAddonRow()" class="shrink-0 bg-white hover:bg-orange-100 text-[#EA580C] border border-orange-300 text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl shadow-2xs inline-flex items-center gap-1 transition">
+              <button type="button" onclick="addAdminAddonRow()" class="theme-text-primary theme-border-soft shrink-0 bg-white hover:bg-stone-50 border text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl shadow-2xs inline-flex items-center gap-1 transition">
                 <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
                 <span>Adicionar Extra</span>
               </button>
             </div>
 
-            <div id="prod-addons-editor-list" class="space-y-2">
-              <!-- Add-on rows rendered via JS -->
-            </div>
+            <div id="prod-addons-editor-list" class="space-y-2"></div>
           </div>
 
           <div class="flex items-center justify-between bg-stone-50 p-3 rounded-xl border border-stone-200">
             <label class="flex items-center gap-2 text-xs font-bold text-stone-800 cursor-pointer">
-              <input id="prod-bestseller" type="checkbox" class="w-4 h-4 accent-[#EA580C] rounded" />
+              <input id="prod-bestseller" type="checkbox" class="theme-accent-checkbox w-4 h-4 rounded" />
               <span>Queridinho da Casa (Destaque)</span>
             </label>
 
@@ -957,7 +1058,7 @@
             <button type="button" onclick="closeProductFormModal()" class="flex-1 py-2.5 rounded-xl border border-stone-300 text-xs font-bold text-stone-600">
               Cancelar
             </button>
-            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-extrabold shadow">
+            <button id="save-product-btn" type="submit" class="theme-bg-primary theme-bg-primary-hover flex-1 py-2.5 rounded-xl text-white text-xs font-extrabold shadow">
               Salvar Produto
             </button>
           </div>
@@ -979,9 +1080,150 @@
 
   <!-- ==================== APPLICATION LOGIC ==================== -->
   <script>
-    const STORAGE_KEY = 'sabor_da_vila_db_v7';
+    // ==================== SUPABASE CONFIGURATION ====================
+    const SUPABASE_URL = 'https://ocnzgonzndxeonravpue.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_C3wKyz05THyS_N50NO_DQw_u_QZOW-0';
+    const STORAGE_BUCKET = 'cardapio-midia';
+    const DEFAULT_STORE_SLUG = 'sabor-da-vila';
 
-    // Days of week mapped to Date.getDay() (0 = Sunday ... 6 = Saturday)
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // Resolve store slug from URL (?loja=slug) or default
+    const urlParams = new URLSearchParams(window.location.search);
+    const activeStoreSlug = (urlParams.get('loja') || DEFAULT_STORE_SLUG).trim().toLowerCase();
+
+    // 5 Ready-to-Use Business Themes (with soft Add buttons matched to each theme)
+    const STORE_THEMES = {
+      burger: {
+        id: 'burger',
+        name: 'Lanchonete & Burger (Padrão)',
+        desc: 'Laranja vibrante, âmbar e marrom cacau',
+        vars: {
+          '--bg-body': '#F3ECE4',
+          '--bg-shell': '#FFF9F2',
+          '--shell-border': 'rgba(234, 88, 12, 0.14)',
+          '--brand-primary': '#EA580C',
+          '--brand-header-to': '#D9480F',
+          '--brand-dark': '#C2410C',
+          '--brand-accent': '#FFB300',
+          '--brand-accent-hover': '#FFA000',
+          '--brand-accent-text': '#0C0A09',
+          '--brand-cocoa': '#2B160D',
+          '--banner-from': '#2B160D',
+          '--banner-via': '#3E1E11',
+          '--banner-to': '#592713',
+          '--brand-soft': '#FFEDD5',
+          '--brand-soft-hover': '#FED7AA',
+          '--brand-soft-bg': 'rgba(255, 237, 213, 0.55)',
+          '--brand-soft-border': 'rgba(234, 88, 12, 0.25)'
+        }
+      },
+      acai: {
+        id: 'acai',
+        name: 'Açaiteria & Sorveteria',
+        desc: 'Roxo açaí intenso, vinho profundo e dourado',
+        vars: {
+          '--bg-body': '#F1ECF6',
+          '--bg-shell': '#FAF7FD',
+          '--shell-border': 'rgba(107, 33, 168, 0.15)',
+          '--brand-primary': '#6B21A8',
+          '--brand-header-to': '#581C87',
+          '--brand-dark': '#4C1D95',
+          '--brand-accent': '#FACC15',
+          '--brand-accent-hover': '#EAB308',
+          '--brand-accent-text': '#1E1B4B',
+          '--brand-cocoa': '#2E1065',
+          '--banner-from': '#2E1065',
+          '--banner-via': '#4C1D95',
+          '--banner-to': '#701A75',
+          '--brand-soft': '#F3E8FF',
+          '--brand-soft-hover': '#E9D5FF',
+          '--brand-soft-bg': 'rgba(243, 232, 255, 0.65)',
+          '--brand-soft-border': 'rgba(107, 33, 168, 0.25)'
+        }
+      },
+      pizza: {
+        id: 'pizza',
+        name: 'Pizzaria & Massas',
+        desc: 'Vermelho tomate artesanal, âmbar e forno',
+        vars: {
+          '--bg-body': '#F4ECEA',
+          '--bg-shell': '#FFF9F8',
+          '--shell-border': 'rgba(220, 38, 38, 0.14)',
+          '--brand-primary': '#DC2626',
+          '--brand-header-to': '#B91C1C',
+          '--brand-dark': '#991B1B',
+          '--brand-accent': '#FBBF24',
+          '--brand-accent-hover': '#F59E0B',
+          '--brand-accent-text': '#1C1917',
+          '--brand-cocoa': '#29150C',
+          '--banner-from': '#29150C',
+          '--banner-via': '#451A12',
+          '--banner-to': '#7F1D1D',
+          '--brand-soft': '#FEE2E2',
+          '--brand-soft-hover': '#FECACA',
+          '--brand-soft-bg': 'rgba(254, 226, 226, 0.55)',
+          '--brand-soft-border': 'rgba(220, 38, 38, 0.25)'
+        }
+      },
+      doces: {
+        id: 'doces',
+        name: 'Confeitaria & Doces',
+        desc: 'Rosa framboesa, vinho escuro e dourado',
+        vars: {
+          '--bg-body': '#F5ECEF',
+          '--bg-shell': '#FFF8FA',
+          '--shell-border': 'rgba(219, 39, 119, 0.14)',
+          '--brand-primary': '#DB2777',
+          '--brand-header-to': '#BE185D',
+          '--brand-dark': '#9D174D',
+          '--brand-accent': '#F59E0B',
+          '--brand-accent-hover': '#D97706',
+          '--brand-accent-text': '#1C1917',
+          '--brand-cocoa': '#500724',
+          '--banner-from': '#500724',
+          '--banner-via': '#701A3C',
+          '--banner-to': '#9D174D',
+          '--brand-soft': '#FCE7F3',
+          '--brand-soft-hover': '#FBCFE8',
+          '--brand-soft-bg': 'rgba(252, 231, 243, 0.6)',
+          '--brand-soft-border': 'rgba(219, 39, 119, 0.25)'
+        }
+      },
+      cafe: {
+        id: 'cafe',
+        name: 'Cafeteria & Padaria',
+        desc: 'Marrom café torrado, caramelo e expresso',
+        vars: {
+          '--bg-body': '#EFEAE4',
+          '--bg-shell': '#FCF9F5',
+          '--shell-border': 'rgba(120, 53, 15, 0.15)',
+          '--brand-primary': '#78350F',
+          '--brand-header-to': '#5C280B',
+          '--brand-dark': '#451A03',
+          '--brand-accent': '#F59E0B',
+          '--brand-accent-hover': '#D97706',
+          '--brand-accent-text': '#1C1917',
+          '--brand-cocoa': '#271308',
+          '--banner-from': '#271308',
+          '--banner-via': '#451A03',
+          '--banner-to': '#78350F',
+          '--brand-soft': '#FEF3C7',
+          '--brand-soft-hover': '#FDE68A',
+          '--brand-soft-bg': 'rgba(254, 243, 199, 0.6)',
+          '--brand-soft-border': 'rgba(120, 53, 15, 0.25)'
+        }
+      }
+    };
+
+    function applyStoreTheme(themeKey) {
+      const theme = STORE_THEMES[themeKey] || STORE_THEMES.burger;
+      const root = document.documentElement;
+      Object.entries(theme.vars).forEach(([cssVar, val]) => {
+        root.style.setProperty(cssVar, val);
+      });
+    }
+
     const WEEK_DAYS = [
       { key: 'mon', dayIndex: 1, label: 'Segunda-feira', short: 'Seg' },
       { key: 'tue', dayIndex: 2, label: 'Terça-feira', short: 'Ter' },
@@ -1002,13 +1244,6 @@
       sun: { open: true, start: '18:00', end: '23:30' }
     };
 
-    const DEFAULT_NEIGHBORHOODS = [
-      { id: 'nb-botafogo', name: 'Botafogo', fee: 5.00 },
-      { id: 'nb-monte-castelo', name: 'Monte Castelo', fee: 6.00 },
-      { id: 'nb-corumba', name: 'Corumbá', fee: 7.00 }
-    ];
-
-    // Real gastronomic photography with automatic offline SVG fallback
     const FOOD_PHOTO_URLS = {
       burger: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80',
       combo: 'https://images.unsplash.com/photo-1594212699903-ec8a3eca50f5?auto=format&fit=crop&w=800&q=80',
@@ -1026,7 +1261,7 @@
         burger: { bg1: '#3E1E11', bg2: '#7C2D12', accent: '#F59E0B', label: 'BURGER' },
         combo: { bg1: '#431407', bg2: '#9A3412', accent: '#FFB300', label: 'COMBO' },
         pizza: { bg1: '#29150C', bg2: '#991B1B', accent: '#FBBF24', label: 'PIZZA' },
-        acai: { bg1: '#2E1065', bg2: '#6B21A8', accent: '#FDE047', label: 'AÇAI' },
+        acai: { bg1: '#2E1065', bg2: '#6B21A8', accent: '#FDE047', label: 'AÇAÍ' },
         pastel: { bg1: '#3B1D0E', bg2: '#B45309', accent: '#FDE68A', label: 'PASTEL' },
         hotdog: { bg1: '#2B160D', bg2: '#B91C1C', accent: '#FACC15', label: 'HOT DOG' },
         petiscos: { bg1: '#29150C', bg2: '#EA580C', accent: '#FBBF24', label: 'PETISCOS' },
@@ -1066,15 +1301,14 @@
       };
     }
 
-    // Crisp vector SVG illustrations for the top category carousel
     function getCategoryIllustrationSvg(catId, sizeClass = 'w-7 h-7') {
       const illustrations = {
         Todos: `
           <svg class="${sizeClass}" viewBox="0 0 32 32" fill="none">
-            <rect x="4" y="4" width="10" height="10" rx="3" fill="#EA580C"/>
-            <rect x="18" y="4" width="10" height="10" rx="3" fill="#F59E0B"/>
-            <rect x="4" y="18" width="10" height="10" rx="3" fill="#F59E0B"/>
-            <rect x="18" y="18" width="10" height="10" rx="3" fill="#2B160D"/>
+            <rect x="4" y="4" width="10" height="10" rx="3" fill="var(--brand-primary)"/>
+            <rect x="18" y="4" width="10" height="10" rx="3" fill="var(--brand-accent)"/>
+            <rect x="4" y="18" width="10" height="10" rx="3" fill="var(--brand-accent)"/>
+            <rect x="18" y="18" width="10" height="10" rx="3" fill="var(--brand-cocoa)"/>
           </svg>`,
         Burgers: `
           <svg class="${sizeClass}" viewBox="0 0 32 32" fill="none">
@@ -1110,8 +1344,8 @@
             <path d="M8 14C8 9.8 11.5 7 16 7C20.5 7 24 9.8 24 14H8Z" fill="#581C87"/>
             <path d="M10.5 11.5C12.5 10 14.5 12.5 16.5 11C18.5 9.5 20.5 11.5 21.5 11" stroke="#FDE047" stroke-width="1.8" stroke-linecap="round"/>
             <circle cx="16" cy="6.5" r="2.2" fill="#EF4444"/>
-            <path d="M6 14.5H26L23.5 22.5C22.9 24.3 21.2 25.5 19.3 25.5H12.7C10.8 25.5 9.1 24.3 8.5 22.5L6 14.5Z" fill="#EA580C"/>
-            <rect x="11" y="25.5" width="10" height="2.2" rx="1.1" fill="#9A3412"/>
+            <path d="M6 14.5H26L23.5 22.5C22.9 24.3 21.2 25.5 19.3 25.5H12.7C10.8 25.5 9.1 24.3 8.5 22.5L6 14.5Z" fill="#7E22CE"/>
+            <rect x="11" y="25.5" width="10" height="2.2" rx="1.1" fill="#4C1D95"/>
           </svg>`,
         Pastéis: `
           <svg class="${sizeClass}" viewBox="0 0 32 32" fill="none">
@@ -1181,170 +1415,37 @@
       { id: 'Doces', label: 'Doces' }
     ];
 
-    const DEFAULT_DATA = {
+    // Global State
+    let appData = {
+      lojaId: null,
+      ownerId: null,
+      slug: activeStoreSlug,
       settings: {
         storeName: 'Sabor da Vila',
         storeSubtitle: 'Hamburgueria & Lanches',
         storeLogo: '',
+        theme: 'burger',
         whatsapp: '5521999999999',
         deliveryFee: 5.00,
-        adminPin: '1234',
-        pickupAddress: 'Rua Dr. Barros Júnior, 450 - Centro, Nova Iguaçu - RJ',
-        neighborhoods: JSON.parse(JSON.stringify(DEFAULT_NEIGHBORHOODS)),
+        pickupAddress: '',
+        neighborhoods: [],
         schedule: JSON.parse(JSON.stringify(DEFAULT_SCHEDULE))
       },
       promo: {
-        id: 'promo-dia-1',
-        active: true,
-        title: 'Combo Smash Especial + Batata + Refri',
-        desc: 'Duplo smash artesanal, batata crocante e refrigerante gelado',
+        id: null,
+        active: false,
+        title: 'Combo Especial',
+        desc: '',
         oldPrice: 38.90,
         price: 29.90,
         tag: '• Oferta especial',
         image: FOOD_PHOTO_URLS.combo
       },
-      products: [
-        {
-          id: 'prod-1',
-          name: 'Combo Smash Especial',
-          category: 'Combos',
-          price: 26.90,
-          desc: 'Pão brioche selado, dois blends smash 100g, queijo cheddar derretido, bacon crocante, alface americana, tomate e molho da casa + batata frita.',
-          image: FOOD_PHOTO_URLS.combo,
-          bestseller: true,
-          active: true,
-          addons: [
-            { id: 'ext-1', name: 'Hambúrguer Smash Extra (100g)', price: 7.00 },
-            { id: 'ext-2', name: 'Bacon Crocante Extra', price: 4.50 },
-            { id: 'ext-3', name: 'Cheddar e Bacon na Batata', price: 6.00 }
-          ]
-        },
-        {
-          id: 'prod-2',
-          name: 'Combo Cheddar Melt',
-          category: 'Combos',
-          price: 26.90,
-          desc: 'Duplo smash burger banhado no creme de cheddar inglês, cebola caramelizada no shoyu artesanal, farofa de bacon e batatas rústicas.',
-          image: 'https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=800&q=80',
-          bestseller: true,
-          active: true,
-          addons: [
-            { id: 'ext-4', name: 'Creme de Cheddar Extra', price: 4.00 },
-            { id: 'ext-5', name: 'Bacon Crocante Extra', price: 4.50 }
-          ]
-        },
-        {
-          id: 'prod-3',
-          name: 'Vila Clássico X-Salada',
-          category: 'Burgers',
-          price: 19.90,
-          desc: 'Hambúrguer artesanal 160g grelhado na brasa, queijo prato, alface crocante, tomate, cebola roxa e maionese verde temperada.',
-          image: FOOD_PHOTO_URLS.burger,
-          bestseller: true,
-          active: true,
-          addons: [
-            { id: 'ext-6', name: 'Carne Artesanal Extra (160g)', price: 8.50 },
-            { id: 'ext-7', name: 'Tomate e Alface Extra', price: 2.00 },
-            { id: 'ext-8', name: 'Bacon Crocante Extra', price: 4.50 },
-            { id: 'ext-9', name: 'Maionese Verde da Casa', price: 2.50 }
-          ]
-        },
-        {
-          id: 'prod-4',
-          name: 'Pizza Calabresa Artesanal (35cm)',
-          category: 'Pizzas',
-          price: 42.90,
-          desc: 'Massa de longa fermentação, molho de tomate pelati, mussarela derretida, calabresa fatiada defumada, cebola roxa e orégano.',
-          image: FOOD_PHOTO_URLS.pizza,
-          bestseller: true,
-          active: true,
-          addons: [
-            { id: 'ext-10', name: 'Borda Recheada de Catupiry', price: 8.00 },
-            { id: 'ext-11', name: 'Borda Recheada de Cheddar', price: 8.00 }
-          ]
-        },
-        {
-          id: 'prod-5',
-          name: 'Açaí Cremoso Completo 500ml',
-          category: 'Açaí',
-          price: 18.90,
-          desc: 'Açaí batido na hora super cremoso acompanhado de banana fatiada, morango, leite condensado, leite em pó e granola crocante.',
-          image: FOOD_PHOTO_URLS.acai,
-          bestseller: true,
-          active: true,
-          addons: [
-            { id: 'ext-12', name: 'Creme de Nutella', price: 5.50 },
-            { id: 'ext-13', name: 'Morangos Frescos Picados', price: 4.00 },
-            { id: 'ext-14', name: 'Granola Extra', price: 2.50 }
-          ]
-        },
-        {
-          id: 'prod-6',
-          name: 'Pastel de Carne com Queijo (22cm)',
-          category: 'Pastéis',
-          price: 12.50,
-          desc: 'Massa sequinha e crocante frita na hora, recheada com carne moída temperada e queijo mussarela derretido.',
-          image: FOOD_PHOTO_URLS.pastel,
-          bestseller: false,
-          active: true,
-          addons: [
-            { id: 'ext-15', name: 'Catupiry Original Extra', price: 3.50 }
-          ]
-        },
-        {
-          id: 'prod-7',
-          name: 'Hot Dog Prensado Especial',
-          category: 'Cachorro-Quente',
-          price: 15.90,
-          desc: 'Pão macio prensado na chapa, duas salsichas, purê de batata cremoso, milho, ervilha, batata palha e cheddar.',
-          image: FOOD_PHOTO_URLS.hotdog,
-          bestseller: false,
-          active: true,
-          addons: [
-            { id: 'ext-16', name: 'Salsicha Extra', price: 3.00 },
-            { id: 'ext-17', name: 'Bacon Crocante', price: 4.00 }
-          ]
-        },
-        {
-          id: 'prod-8',
-          name: 'Batata Suprema Cheddar & Bacon',
-          category: 'Petiscos',
-          price: 18.50,
-          desc: 'Porção generosa de batatas fritas sequinhas cobertas com muito creme de cheddar quente e cubos de bacon crocante.',
-          image: FOOD_PHOTO_URLS.petiscos,
-          bestseller: false,
-          active: true,
-          addons: []
-        },
-        {
-          id: 'prod-9',
-          name: 'Refrigerante Lata 350ml',
-          category: 'Bebidas',
-          price: 6.00,
-          desc: 'Lata 350ml bem gelada para acompanhar seu pedido.',
-          image: FOOD_PHOTO_URLS.bebidas,
-          bestseller: false,
-          active: true,
-          addons: []
-        },
-        {
-          id: 'prod-10',
-          name: 'Fatia Bolo Trufado & Morango',
-          category: 'Doces',
-          price: 14.90,
-          desc: 'Massa fofinha de chocolate com recheio cremoso trufado e cobertura artesanal.',
-          image: FOOD_PHOTO_URLS.doces,
-          bestseller: false,
-          active: true,
-          addons: []
-        }
-      ]
+      products: []
     };
 
-    // Global State
-    let appData = loadAppData();
     let currentView = 'client';
-    let adminUnlocked = false;
+    let currentUser = null;
     let selectedCategory = 'Todos';
     let searchQuery = '';
     let cart = [];
@@ -1353,71 +1454,101 @@
     let detailQuantity = 1;
     let pendingDeleteProductId = null;
 
-    // ==================== LOCAL STORAGE PERSISTENCE ====================
-    function loadAppData() {
+    // ==================== SUPABASE DATA LOADING ====================
+    async function loadStoreFromSupabase() {
+      const overlay = document.getElementById('app-loading-overlay');
       try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (!parsed || typeof parsed !== 'object') {
-            return JSON.parse(JSON.stringify(DEFAULT_DATA));
+        // 1. Fetch store row by slug
+        let { data: lojaRow, error: lojaErr } = await supabaseClient
+          .from('lojas')
+          .select('*')
+          .eq('slug', activeStoreSlug)
+          .maybeSingle();
+
+        if (lojaErr) throw lojaErr;
+
+        // Fallback to first store if slug wasn't found
+        if (!lojaRow) {
+          const { data: fallbackLoja } = await supabaseClient
+            .from('lojas')
+            .select('*')
+            .limit(1)
+            .maybeSingle();
+          lojaRow = fallbackLoja;
+        }
+
+        if (lojaRow) {
+          appData.lojaId = lojaRow.id;
+          appData.ownerId = lojaRow.owner_id;
+          appData.slug = lojaRow.slug;
+          appData.settings = {
+            storeName: lojaRow.store_name || 'Minha Loja',
+            storeSubtitle: lojaRow.store_subtitle || 'Cardápio Digital',
+            storeLogo: lojaRow.store_logo || '',
+            theme: STORE_THEMES[lojaRow.theme] ? lojaRow.theme : 'burger',
+            whatsapp: lojaRow.whatsapp || '5521999999999',
+            deliveryFee: Number(lojaRow.delivery_fee || 0),
+            pickupAddress: lojaRow.pickup_address || '',
+            neighborhoods: Array.isArray(lojaRow.neighborhoods) ? lojaRow.neighborhoods : [],
+            schedule: (lojaRow.schedule && Object.keys(lojaRow.schedule).length > 0)
+              ? lojaRow.schedule
+              : JSON.parse(JSON.stringify(DEFAULT_SCHEDULE))
+          };
+
+          // 2. Fetch Promo for this store
+          const { data: promoRow } = await supabaseClient
+            .from('promocoes')
+            .select('*')
+            .eq('loja_id', lojaRow.id)
+            .maybeSingle();
+
+          if (promoRow) {
+            appData.promo = {
+              id: promoRow.id,
+              active: promoRow.active !== false,
+              title: promoRow.title || 'Combo Especial',
+              desc: promoRow.description || '',
+              oldPrice: Number(promoRow.old_price || 0),
+              price: Number(promoRow.price || 0),
+              tag: promoRow.tag || '',
+              image: promoRow.image || FOOD_PHOTO_URLS.combo
+            };
           }
-          if (!parsed.settings) {
-            parsed.settings = JSON.parse(JSON.stringify(DEFAULT_DATA.settings));
-          }
-          if (typeof parsed.settings.storeLogo !== 'string') {
-            parsed.settings.storeLogo = '';
-          }
-          if (!parsed.settings.schedule) {
-            parsed.settings.schedule = JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
-          }
-          if (!Array.isArray(parsed.settings.neighborhoods)) {
-            parsed.settings.neighborhoods = JSON.parse(JSON.stringify(DEFAULT_NEIGHBORHOODS));
-          }
-          if (typeof parsed.settings.pickupAddress !== 'string') {
-            parsed.settings.pickupAddress = DEFAULT_DATA.settings.pickupAddress;
-          }
-          if (!parsed.settings.adminPin) {
-            parsed.settings.adminPin = '1234';
-          }
-          if (!parsed.promo) {
-            parsed.promo = JSON.parse(JSON.stringify(DEFAULT_DATA.promo));
-          }
-          if (!Array.isArray(parsed.products)) {
-            parsed.products = JSON.parse(JSON.stringify(DEFAULT_DATA.products));
-          }
-          return parsed;
+
+          // 3. Fetch Products for this store
+          const { data: prodRows, error: prodErr } = await supabaseClient
+            .from('produtos')
+            .select('*')
+            .eq('loja_id', lojaRow.id)
+            .order('created_at', { ascending: false });
+
+          if (prodErr) throw prodErr;
+
+          appData.products = (prodRows || []).map(p => ({
+            id: p.id,
+            name: p.name,
+            category: p.category,
+            price: Number(p.price || 0),
+            desc: p.description || '',
+            image: p.image || '',
+            bestseller: Boolean(p.bestseller),
+            active: p.active !== false,
+            addons: Array.isArray(p.addons) ? p.addons : []
+          }));
+        }
+
+        // Check existing auth session
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        if (sessionData && sessionData.session && sessionData.session.user) {
+          currentUser = sessionData.session.user;
         }
       } catch (err) {
-        console.error('Erro ao ler dados:', err);
+        console.error('Erro ao carregar dados do Supabase:', err);
+        showToast('Erro ao conectar ao banco de dados.');
+      } finally {
+        renderAll();
+        if (overlay) overlay.classList.add('hidden');
       }
-      return JSON.parse(JSON.stringify(DEFAULT_DATA));
-    }
-
-    function saveAppData() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
-      } catch (err) {
-        showToast('Imagem muito pesada para salvar localmente.');
-      }
-    }
-
-    function resetDemoData() {
-      appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
-      selectedCategory = 'Todos';
-      saveAppData();
-      renderAll();
-      populateAdminForms();
-      showToast('Catálogo, bairros e horários restaurados.');
-    }
-
-    function clearSampleProducts() {
-      appData.products = [];
-      selectedCategory = 'Todos';
-      saveAppData();
-      renderAll();
-      renderAdminProducts();
-      showToast('Catálogo limpo. Adicione seus produtos.');
     }
 
     function formatBRL(value) {
@@ -1425,6 +1556,73 @@
         style: 'currency',
         currency: 'BRL'
       });
+    }
+
+    // ==================== CLOUD IMAGE COMPRESSION & UPLOAD (SUPABASE STORAGE) ====================
+    function compressImageToWebpBlob(file, maxDimension = 480, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          const img = new Image();
+          img.onload = function () {
+            const canvas = document.createElement('canvas');
+            const scale = Math.min(1, maxDimension / Math.max(img.width || 1, img.height || 1));
+            canvas.width = Math.max(1, Math.round((img.width || maxDimension) * scale));
+            canvas.height = Math.max(1, Math.round((img.height || maxDimension) * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+            canvas.toBlob(
+              (blob) => {
+                if (blob) resolve(blob);
+                else reject(new Error('Falha ao comprimir imagem.'));
+              },
+              'image/webp',
+              quality
+            );
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function uploadFileToSupabaseStorage(file, folder = 'produtos', maxDim = 480) {
+      if (!appData.lojaId) throw new Error('Loja não carregada.');
+      const compressedBlob = await compressImageToWebpBlob(file, maxDim, 0.78);
+      const filePath = `${appData.lojaId}/${folder}/${Date.now()}-${Math.floor(Math.random() * 10000)}.webp`;
+
+      const { error: uploadError } = await supabaseClient.storage
+        .from(STORAGE_BUCKET)
+        .upload(filePath, compressedBlob, {
+          contentType: 'image/webp',
+          upsert: true
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { data: publicUrlData } = supabaseClient.storage
+        .from(STORAGE_BUCKET)
+        .getPublicUrl(filePath);
+
+      return publicUrlData.publicUrl;
+    }
+
+    async function handleCloudImageUpload(event, targetInputId, folder) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      showToast('Enviando foto para a nuvem...');
+      try {
+        const publicUrl = await uploadFileToSupabaseStorage(file, folder, 500);
+        document.getElementById(targetInputId).value = publicUrl;
+        showToast('Foto salva na nuvem com sucesso.');
+      } catch (err) {
+        console.error('Erro no upload:', err);
+        showToast('Falha ao enviar foto. Verifique o login.');
+      }
     }
 
     // ==================== REAL-TIME 7-DAY SCHEDULE STATUS ====================
@@ -1477,26 +1675,59 @@
       return { isOpen, activeHoursLabel };
     }
 
+    let lastKnownOpenState = null;
+
+    function isStoreCurrentlyOpen() {
+      return evaluateStoreStatus().isOpen;
+    }
+
+    function notifyStoreClosed() {
+      const { activeHoursLabel } = evaluateStoreStatus();
+      showToast(`Loja fechada no momento (${activeHoursLabel}). Pedidos bloqueados.`);
+    }
+
     function renderLiveStatus() {
       const { isOpen, activeHoursLabel } = evaluateStoreStatus();
       const pingEl = document.getElementById('live-status-ping');
       const dotEl = document.getElementById('live-status-dot');
       const textEl = document.getElementById('live-status-text');
       const hoursEl = document.getElementById('live-status-hours');
+      const closedBanner = document.getElementById('closed-store-banner');
+      const promoBtn = document.querySelector('#promo-banner-section button');
 
       if (isOpen) {
         pingEl.classList.remove('hidden');
         dotEl.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
         textEl.textContent = 'Aberto agora';
         textEl.className = 'text-emerald-700 font-extrabold';
+        if (closedBanner) closedBanner.classList.add('hidden');
+        if (promoBtn) {
+          promoBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+          promoBtn.innerHTML = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="M12 5v14" /></svg><span>Aproveitar Promo</span>`;
+        }
       } else {
         pingEl.classList.add('hidden');
-        dotEl.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-stone-400';
+        dotEl.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500';
         textEl.textContent = 'Fechado agora';
-        textEl.className = 'text-stone-600 font-extrabold';
+        textEl.className = 'text-red-700 font-extrabold';
+        if (closedBanner) closedBanner.classList.remove('hidden');
+        if (promoBtn) {
+          promoBtn.classList.add('opacity-60', 'cursor-not-allowed');
+          promoBtn.innerHTML = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Loja Fechada</span>`;
+        }
       }
 
       hoursEl.textContent = activeHoursLabel;
+
+      if (lastKnownOpenState !== null && lastKnownOpenState !== isOpen) {
+        renderBestsellers();
+        renderMenuSections();
+        updateBottomCartBar();
+        if (!document.getElementById('cart-drawer').classList.contains('hidden')) {
+          renderCartDrawer();
+        }
+      }
+      lastKnownOpenState = isOpen;
     }
 
     // ==================== SMOOTH MOUSE & TOUCH HORIZONTAL SCROLL ====================
@@ -1514,15 +1745,8 @@
         startX = e.pageX - el.offsetLeft;
         scrollLeft = el.scrollLeft;
       });
-
-      el.addEventListener('mouseleave', () => {
-        isDown = false;
-      });
-
-      el.addEventListener('mouseup', () => {
-        isDown = false;
-      });
-
+      el.addEventListener('mouseleave', () => { isDown = false; });
+      el.addEventListener('mouseup', () => { isDown = false; });
       el.addEventListener('mousemove', (e) => {
         if (!isDown) return;
         e.preventDefault();
@@ -1531,7 +1755,6 @@
         if (Math.abs(walk) > 6) moved = true;
         el.scrollLeft = scrollLeft - walk;
       });
-
       el.addEventListener('click', (e) => {
         if (moved) {
           e.stopPropagation();
@@ -1543,6 +1766,7 @@
 
     // ==================== CLIENT MENU RENDERING ====================
     function renderAll() {
+      applyStoreTheme(appData.settings.theme || 'burger');
       renderHeaderAndMeta();
       renderLiveStatus();
       renderPromoBanner();
@@ -1550,16 +1774,17 @@
       renderBestsellers();
       renderMenuSections();
       updateBottomCartBar();
-      if (currentView === 'admin' && adminUnlocked) {
+      if (currentView === 'admin' && currentUser) {
         renderAdminProducts();
       }
     }
 
     function renderHeaderAndMeta() {
       const { storeName, storeSubtitle, storeLogo } = appData.settings;
+      document.title = `${storeName} — Cardápio Digital`;
       document.getElementById('header-store-name').textContent = storeName;
       document.getElementById('header-store-subtitle').textContent = storeSubtitle;
-      document.getElementById('footer-store-info').textContent = `${storeName} • Nova Iguaçu, RJ`;
+      document.getElementById('footer-store-info').textContent = `${storeName} • Cardápio Digital`;
 
       const customLogoEl = document.getElementById('header-custom-logo');
       const defaultLogoSvg = document.getElementById('header-default-logo-svg');
@@ -1574,7 +1799,7 @@
       }
     }
 
-    function updateLogoAdminPreview(logoDataUrl) {
+    function updateLogoAdminPreview(logoUrl) {
       const previewImg = document.getElementById('cfg-logo-preview-img');
       const previewSvg = document.getElementById('cfg-logo-preview-svg');
       const statusLabel = document.getElementById('cfg-logo-status-label');
@@ -1582,11 +1807,11 @@
 
       if (!previewImg || !previewSvg || !statusLabel || !removeBtn) return;
 
-      if (logoDataUrl) {
-        previewImg.src = logoDataUrl;
+      if (logoUrl) {
+        previewImg.src = logoUrl;
         previewImg.classList.remove('hidden');
         previewSvg.classList.add('hidden');
-        statusLabel.textContent = 'Logo personalizada ativa';
+        statusLabel.textContent = 'Logo personalizada ativa na nuvem';
         removeBtn.classList.remove('hidden');
       } else {
         previewImg.src = '';
@@ -1597,47 +1822,44 @@
       }
     }
 
-    function handleStoreLogoUpload(event) {
+    async function handleStoreLogoUpload(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
 
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        const img = new Image();
-        img.onload = function () {
-          try {
-            const canvas = document.createElement('canvas');
-            const maxSize = 240;
-            const scale = Math.min(1, maxSize / Math.max(img.width || 1, img.height || 1));
-            canvas.width = Math.max(1, Math.round((img.width || maxSize) * scale));
-            canvas.height = Math.max(1, Math.round((img.height || maxSize) * scale));
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            const compressedDataUrl = canvas.toDataURL('image/png', 0.85);
+      showToast('Enviando logo para a nuvem...');
+      try {
+        const publicUrl = await uploadFileToSupabaseStorage(file, 'logos', 260);
+        document.getElementById('cfg-store-logo').value = publicUrl;
+        appData.settings.storeLogo = publicUrl;
+        updateLogoAdminPreview(publicUrl);
+        renderHeaderAndMeta();
 
-            document.getElementById('cfg-store-logo').value = compressedDataUrl;
-            appData.settings.storeLogo = compressedDataUrl;
-            updateLogoAdminPreview(compressedDataUrl);
-            renderHeaderAndMeta();
-            saveAppData();
-            showToast('Logo da loja atualizada.');
-          } catch (err) {
-            showToast('Não foi possível processar a imagem da logo.');
-          }
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
+        await supabaseClient
+          .from('lojas')
+          .update({ store_logo: publicUrl })
+          .eq('id', appData.lojaId);
+
+        showToast('Logo salva na nuvem.');
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao enviar logo.');
+      }
     }
 
-    function removeStoreLogo() {
+    async function removeStoreLogo() {
       appData.settings.storeLogo = '';
       document.getElementById('cfg-store-logo').value = '';
       const fileInput = document.getElementById('cfg-logo-file-input');
       if (fileInput) fileInput.value = '';
       updateLogoAdminPreview('');
       renderHeaderAndMeta();
-      saveAppData();
+
+      if (appData.lojaId) {
+        await supabaseClient
+          .from('lojas')
+          .update({ store_logo: '' })
+          .eq('id', appData.lojaId);
+      }
       showToast('Logo padrão restaurada.');
     }
 
@@ -1674,6 +1896,13 @@
       return ALL_CATEGORIES.filter(cat => cat.id === 'Todos' || presentCategoryIds.has(cat.id));
     }
 
+    let isProgrammaticCategoryScroll = false;
+    let categoryScrollTimeout = null;
+
+    function getCategorySectionElementId(catId) {
+      return 'menu-cat-' + catId.toLowerCase().replace(/[^a-z0-9]/g, '-');
+    }
+
     function renderCategories() {
       const container = document.getElementById('category-carousel');
       const availableCats = getAvailableCategoriesWithProducts();
@@ -1688,15 +1917,16 @@
         return `
           <button
             type="button"
+            data-cat-id="${cat.id}"
             onclick="selectCategory('${cat.id}')"
-            class="shrink-0 flex flex-col items-center justify-center w-[82px] py-2.5 px-2 rounded-2xl border-2 transition active:scale-95 ${
+            class="cat-pill-btn shrink-0 flex flex-col items-center justify-center w-[82px] py-2.5 px-2 rounded-2xl border-2 transition active:scale-95 ${
               isActive
-                ? 'bg-white border-[#EA580C] shadow-md text-[#EA580C]'
-                : 'bg-white/95 border-stone-200/80 text-stone-700 hover:border-orange-300'
+                ? 'theme-border-primary theme-text-primary bg-white shadow-md'
+                : 'bg-white/95 border-stone-200/80 text-stone-700 hover:border-stone-300'
             }"
           >
-            <div class="w-11 h-11 rounded-2xl flex items-center justify-center mb-1.5 transition ${
-              isActive ? 'bg-orange-100/80' : 'bg-[#FFF9F2] border border-orange-100/70'
+            <div class="cat-pill-icon w-11 h-11 rounded-2xl flex items-center justify-center mb-1.5 transition ${
+              isActive ? 'theme-bg-soft' : 'theme-bg-soft-subtle theme-border-soft border'
             }">
               ${getCategoryIllustrationSvg(cat.id, 'w-7 h-7')}
             </div>
@@ -1708,11 +1938,84 @@
       enableDragScroll(container);
     }
 
-    function selectCategory(catId) {
+    function setActiveCategoryHighlight(catId, centerPill = true) {
+      if (selectedCategory === catId && !centerPill) return;
       selectedCategory = catId;
-      renderCategories();
-      renderBestsellers();
-      renderMenuSections();
+      const container = document.getElementById('category-carousel');
+      if (!container) return;
+
+      container.querySelectorAll('.cat-pill-btn').forEach(btn => {
+        const isMatch = btn.dataset.catId === catId;
+        const iconBox = btn.querySelector('.cat-pill-icon');
+        if (isMatch) {
+          btn.className = 'cat-pill-btn shrink-0 flex flex-col items-center justify-center w-[82px] py-2.5 px-2 rounded-2xl border-2 transition active:scale-95 theme-border-primary theme-text-primary bg-white shadow-md';
+          if (iconBox) iconBox.className = 'cat-pill-icon w-11 h-11 rounded-2xl flex items-center justify-center mb-1.5 transition theme-bg-soft';
+          if (centerPill) {
+            const targetLeft = btn.offsetLeft - (container.clientWidth / 2) + (btn.clientWidth / 2);
+            container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+          }
+        } else {
+          btn.className = 'cat-pill-btn shrink-0 flex flex-col items-center justify-center w-[82px] py-2.5 px-2 rounded-2xl border-2 transition active:scale-95 bg-white/95 border-stone-200/80 text-stone-700 hover:border-stone-300';
+          if (iconBox) iconBox.className = 'cat-pill-icon w-11 h-11 rounded-2xl flex items-center justify-center mb-1.5 transition theme-bg-soft-subtle theme-border-soft border';
+        }
+      });
+    }
+
+    function selectCategory(catId) {
+      setActiveCategoryHighlight(catId, true);
+
+      const stickyBar = document.getElementById('category-sticky-bar');
+      const stickyOffset = stickyBar ? stickyBar.offsetHeight + 12 : 112;
+
+      isProgrammaticCategoryScroll = true;
+      clearTimeout(categoryScrollTimeout);
+      categoryScrollTimeout = setTimeout(() => {
+        isProgrammaticCategoryScroll = false;
+      }, 750);
+
+      if (catId === 'Todos') {
+        const topTarget = document.getElementById('bestsellers-section')?.classList.contains('hidden')
+          ? document.getElementById('menu-sections')
+          : document.getElementById('bestsellers-section');
+        if (topTarget) {
+          const y = topTarget.getBoundingClientRect().top + window.scrollY - stickyOffset;
+          window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+        }
+        return;
+      }
+
+      const targetSection = document.getElementById(getCategorySectionElementId(catId));
+      if (targetSection) {
+        const y = targetSection.getBoundingClientRect().top + window.scrollY - stickyOffset;
+        window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+      }
+    }
+
+    function handleCategoryScrollSpy() {
+      if (currentView !== 'client' || isProgrammaticCategoryScroll) return;
+      const stickyBar = document.getElementById('category-sticky-bar');
+      const stickyOffset = stickyBar ? stickyBar.offsetHeight + 24 : 124;
+      const sections = Array.from(document.querySelectorAll('.menu-category-block'));
+      if (sections.length === 0) return;
+
+      const firstRect = sections[0].getBoundingClientRect();
+      if (firstRect.top > stickyOffset + 40) {
+        setActiveCategoryHighlight('Todos', true);
+        return;
+      }
+
+      let currentCat = sections[0].dataset.categoryId;
+      for (const sec of sections) {
+        const rect = sec.getBoundingClientRect();
+        if (rect.top <= stickyOffset + 10) {
+          currentCat = sec.dataset.categoryId;
+        } else {
+          break;
+        }
+      }
+      if (currentCat) {
+        setActiveCategoryHighlight(currentCat, true);
+      }
     }
 
     function handleSearch(val) {
@@ -1749,8 +2052,9 @@
       const section = document.getElementById('bestsellers-section');
       const list = document.getElementById('bestsellers-list');
       const bestsellers = getFilteredProducts().filter(p => p.bestseller);
+      const storeOpen = isStoreCurrentlyOpen();
 
-      if (bestsellers.length === 0 || (selectedCategory !== 'Todos' && !searchQuery)) {
+      if (bestsellers.length === 0) {
         section.classList.add('hidden');
         return;
       }
@@ -1759,12 +2063,22 @@
       list.innerHTML = bestsellers.map(item => {
         const imgSrc = item.image || getFallbackImageByCategory(item.category);
         const fallbackUri = createOfflineFallbackDataUri(getCategoryPhotoKey(item.category));
+        const btnHtml = storeOpen
+          ? `<button type="button" onclick="quickAddProduct('${item.id}')" class="theme-btn-add-soft w-full active:scale-95 transition font-extrabold text-xs py-2 rounded-xl inline-flex items-center justify-center gap-1">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+              <span>Adicionar</span>
+            </button>`
+          : `<button type="button" onclick="notifyStoreClosed()" class="w-full bg-stone-100 text-stone-400 border border-stone-200 cursor-not-allowed font-bold text-xs py-2 rounded-xl inline-flex items-center justify-center gap-1">
+              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <span>Fechado</span>
+            </button>`;
+
         return `
           <article class="shrink-0 w-[62%] max-w-[230px] bg-white rounded-2xl overflow-hidden border border-stone-200/80 shadow-sm flex flex-col justify-between transition hover:shadow-md">
             <div onclick="openProductDetail('${item.id}')" class="cursor-pointer">
               <div class="relative h-32 w-full bg-stone-100">
                 <img src="${imgSrc}" alt="${item.name}" onerror="this.onerror=null;this.src='${fallbackUri}';" class="w-full h-full object-cover pointer-events-none" />
-                <span class="absolute top-2 left-2 bg-[#FFB300] text-stone-950 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm inline-flex items-center gap-1">
+                <span class="theme-btn-accent absolute top-2 left-2 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm inline-flex items-center gap-1">
                   <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
                   </svg>
@@ -1778,10 +2092,7 @@
               </div>
             </div>
             <div class="px-3 pb-3 pt-1">
-              <button type="button" onclick="quickAddProduct('${item.id}')" class="w-full bg-[#FFB300] hover:bg-[#FFA000] active:scale-95 transition text-stone-950 font-extrabold text-xs py-2 rounded-xl shadow-2xs inline-flex items-center justify-center gap-1">
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-                <span>Adicionar</span>
-              </button>
+              ${btnHtml}
             </div>
           </article>
         `;
@@ -1797,7 +2108,7 @@
       if (appData.products.filter(p => p.active).length === 0) {
         container.innerHTML = `
           <div class="text-center py-12 px-4 bg-white rounded-2xl border border-stone-200/80 space-y-2">
-            <div class="w-12 h-12 rounded-2xl bg-orange-100 text-[#EA580C] flex items-center justify-center mx-auto">
+            <div class="theme-bg-soft theme-text-primary w-12 h-12 rounded-2xl flex items-center justify-center mx-auto">
               ${getCategorySvg('Burgers', 'w-6 h-6')}
             </div>
             <p class="text-sm font-extrabold text-stone-800">Cardápio em atualização</p>
@@ -1807,10 +2118,8 @@
         return;
       }
 
-      const categoriesToRender =
-        selectedCategory === 'Todos'
-          ? ALL_CATEGORIES.filter(c => c.id !== 'Todos')
-          : ALL_CATEGORIES.filter(c => c.id === selectedCategory);
+      const categoriesToRender = ALL_CATEGORIES.filter(c => c.id !== 'Todos');
+      const storeOpen = isStoreCurrentlyOpen();
 
       let html = '';
 
@@ -1819,10 +2128,10 @@
         if (items.length === 0) return;
 
         html += `
-          <div>
+          <div id="${getCategorySectionElementId(cat.id)}" data-category-id="${cat.id}" class="menu-category-block scroll-mt-28">
             <div class="flex items-center justify-between mb-2.5">
               <h3 class="text-base font-extrabold text-stone-900 flex items-center gap-2">
-                <span class="w-7 h-7 rounded-lg bg-orange-100/90 text-[#EA580C] flex items-center justify-center shrink-0">
+                <span class="theme-bg-soft theme-text-primary w-7 h-7 rounded-lg flex items-center justify-center shrink-0">
                   ${getCategorySvg(cat.id, 'w-4 h-4')}
                 </span>
                 <span>${cat.label}</span>
@@ -1834,17 +2143,35 @@
               ${items.map(item => {
                 const imgSrc = item.image || getFallbackImageByCategory(item.category);
                 const fallbackUri = createOfflineFallbackDataUri(getCategoryPhotoKey(item.category));
+                const addBtnHtml = storeOpen
+                  ? `<button
+                      type="button"
+                      onclick="quickAddProduct('${item.id}')"
+                      class="theme-btn-add-soft w-full active:scale-95 transition font-extrabold text-[11px] py-1 px-2 rounded-lg inline-flex items-center justify-center gap-0.5"
+                    >
+                      <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                      <span>Adicionar</span>
+                    </button>`
+                  : `<button
+                      type="button"
+                      onclick="notifyStoreClosed()"
+                      class="w-full bg-stone-100 text-stone-400 border border-stone-200 cursor-not-allowed font-bold text-[11px] py-1 px-2 rounded-lg inline-flex items-center justify-center gap-1"
+                    >
+                      <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                      <span>Fechado</span>
+                    </button>`;
+
                 return `
-                  <div class="bg-white rounded-2xl p-3 border border-stone-200/80 shadow-2xs flex gap-3 items-center justify-between hover:border-orange-200 transition">
+                  <div class="bg-white rounded-2xl p-3 border border-stone-200/80 shadow-2xs flex gap-3 items-center justify-between hover:border-stone-300 transition">
                     <div onclick="openProductDetail('${item.id}')" class="flex-1 min-w-0 cursor-pointer">
                       <div class="flex items-center gap-1.5 flex-wrap">
                         <h4 class="font-extrabold text-sm text-stone-900 leading-snug">${item.name}</h4>
-                        ${item.bestseller ? '<span class="text-[10px] bg-amber-100 text-amber-900 font-bold px-1.5 py-0.5 rounded-md">Destaque</span>' : ''}
+                        ${item.bestseller ? '<span class="theme-bg-soft theme-text-primary text-[10px] font-bold px-1.5 py-0.5 rounded-md">Destaque</span>' : ''}
                       </div>
                       <p class="text-xs text-stone-500 line-clamp-2 mt-1 leading-relaxed">${item.desc}</p>
                       <div class="mt-2 flex items-center gap-2">
-                        <span class="text-sm font-extrabold text-[#EA580C]">${formatBRL(item.price)}</span>
-                        <span class="text-[10px] text-stone-400 font-medium">• Toque para personalizar</span>
+                        <span class="theme-text-primary text-sm font-extrabold">${formatBRL(item.price)}</span>
+                        <span class="text-[10px] text-stone-400 font-medium">• Toque para ${storeOpen ? 'personalizar' : 'ver detalhes'}</span>
                       </div>
                     </div>
 
@@ -1856,14 +2183,7 @@
                         onerror="this.onerror=null;this.src='${fallbackUri}';"
                         class="w-20 h-20 rounded-xl object-cover border border-stone-100 cursor-pointer"
                       />
-                      <button
-                        type="button"
-                        onclick="quickAddProduct('${item.id}')"
-                        class="w-full bg-[#FFB300] hover:bg-[#FFA000] active:scale-95 transition text-stone-950 font-extrabold text-[11px] py-1 px-2 rounded-lg shadow-2xs inline-flex items-center justify-center gap-0.5"
-                      >
-                        <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-                        <span>Adicionar</span>
-                      </button>
+                      ${addBtnHtml}
                     </div>
                   </div>
                 `;
@@ -1921,17 +2241,27 @@
           product.category === 'Pizzas' ? 'Bordas & Extras' : 'Adicionais Extras';
 
         addonsList.innerHTML = productAddons.map(addon => `
-          <label class="flex items-center justify-between text-xs p-2 rounded-xl hover:bg-orange-50/60 cursor-pointer border border-transparent has-[:checked]:border-orange-200 has-[:checked]:bg-orange-50/40 transition">
+          <label class="theme-addon-label flex items-center justify-between text-xs p-2 rounded-xl hover:bg-stone-50 cursor-pointer border border-transparent transition">
             <div class="flex items-center gap-2">
-              <input type="checkbox" value="${addon.id}" onchange="recalculateDetailTotal()" class="addon-checkbox w-4 h-4 accent-[#EA580C] rounded" />
+              <input type="checkbox" value="${addon.id}" onchange="recalculateDetailTotal()" class="addon-checkbox theme-accent-checkbox w-4 h-4 rounded" />
               <span class="font-medium text-stone-800">${addon.name}</span>
             </div>
-            <span class="font-bold text-[#EA580C]">+ ${formatBRL(addon.price)}</span>
+            <span class="theme-text-primary font-bold">+ ${formatBRL(addon.price)}</span>
           </label>
         `).join('');
       } else {
         addonsWrapper.classList.add('hidden');
         addonsList.innerHTML = '';
+      }
+
+      const detailConfirmBtn = document.getElementById('detail-confirm-btn');
+      const detailConfirmLabel = document.getElementById('detail-confirm-label');
+      if (isStoreCurrentlyOpen()) {
+        detailConfirmBtn.className = 'theme-btn-accent flex-1 active:scale-[0.99] font-extrabold text-sm py-3 px-4 rounded-xl shadow-md flex items-center justify-between';
+        detailConfirmLabel.textContent = 'Adicionar';
+      } else {
+        detailConfirmBtn.className = 'flex-1 bg-stone-200 text-stone-500 cursor-not-allowed font-extrabold text-sm py-3 px-4 rounded-xl flex items-center justify-between';
+        detailConfirmLabel.textContent = 'Loja Fechada';
       }
 
       recalculateDetailTotal();
@@ -1984,6 +2314,10 @@
 
     // ==================== CART & DELIVERY / PICKUP CHECKOUT ====================
     function quickAddProduct(productId) {
+      if (!isStoreCurrentlyOpen()) {
+        notifyStoreClosed();
+        return;
+      }
       const product = appData.products.find(p => p.id === productId);
       if (!product) return;
 
@@ -1999,9 +2333,13 @@
     }
 
     function addPromoToCart() {
+      if (!isStoreCurrentlyOpen()) {
+        notifyStoreClosed();
+        return;
+      }
       const { id, title, price, image } = appData.promo;
       addItemToCart({
-        productId: id,
+        productId: id || 'promo-dia',
         name: `[PROMO] ${title}`,
         basePrice: Number(price),
         image: image || FOOD_PHOTO_URLS.combo,
@@ -2012,6 +2350,10 @@
     }
 
     function addItemToCart(newItem) {
+      if (!isStoreCurrentlyOpen()) {
+        notifyStoreClosed();
+        return;
+      }
       const addonKey = newItem.addons.map(a => a.id).sort().join(',');
       const signature = `${newItem.productId}|${addonKey}|${newItem.notes}`;
 
@@ -2191,28 +2533,36 @@
       const pickupGroup = document.getElementById('checkout-pickup-group');
       const submitBtn = document.getElementById('submit-whatsapp-btn');
 
+      const storeOpen = isStoreCurrentlyOpen();
+
       if (deliveryType === 'delivery') {
-        btnDel.className = 'p-2.5 rounded-xl border-2 border-[#EA580C] bg-orange-50/70 text-left transition';
+        btnDel.className = 'theme-border-primary theme-bg-soft-subtle p-2.5 rounded-xl border-2 text-left transition';
         btnPick.className = 'p-2.5 rounded-xl border border-stone-200 bg-white text-left transition';
         addrGroup.classList.remove('hidden');
         pickupGroup.classList.add('hidden');
         renderNeighborhoodDropdown();
 
-        if (neighborhoods.length === 0) {
-          submitBtn.classList.add('opacity-50');
-        } else {
-          submitBtn.classList.remove('opacity-50');
-        }
+        if (!storeOpen || neighborhoods.length === 0) submitBtn.classList.add('opacity-50');
+        else submitBtn.classList.remove('opacity-50');
       } else {
-        btnPick.className = 'p-2.5 rounded-xl border-2 border-[#EA580C] bg-orange-50/70 text-left transition';
+        btnPick.className = 'theme-border-primary theme-bg-soft-subtle p-2.5 rounded-xl border-2 text-left transition';
         btnDel.className = 'p-2.5 rounded-xl border border-stone-200 bg-white text-left transition';
         addrGroup.classList.add('hidden');
         pickupGroup.classList.remove('hidden');
-        submitBtn.classList.remove('opacity-50');
+        if (!storeOpen) submitBtn.classList.add('opacity-50');
+        else submitBtn.classList.remove('opacity-50');
 
         const pickupAddr = (appData.settings.pickupAddress || '').trim();
         document.getElementById('checkout-pickup-address-text').textContent =
           pickupAddr || 'Endereço de retirada não cadastrado pela loja.';
+      }
+
+      if (!storeOpen) {
+        submitBtn.className = 'w-full bg-stone-400 cursor-not-allowed transition text-white font-extrabold text-sm py-3.5 px-4 rounded-2xl flex items-center justify-center gap-2';
+        submitBtn.innerHTML = `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Loja Fechada — Pedidos Bloqueados</span>`;
+      } else {
+        submitBtn.className = 'w-full bg-[#25D366] hover:bg-[#20bd5a] active:scale-[0.99] transition text-white font-extrabold text-sm py-3.5 px-4 rounded-2xl shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2';
+        submitBtn.innerHTML = `<svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z"/></svg><span>Enviar Pedido pelo WhatsApp</span>`;
       }
 
       const itemsContainer = document.getElementById('cart-items-container');
@@ -2230,7 +2580,7 @@
               <h4 class="text-xs font-extrabold text-stone-900 truncate">${item.name}</h4>
               ${addonsText}
               ${notesText}
-              <p class="text-xs font-bold text-[#EA580C] mt-1">${formatBRL(item.unitPrice * item.qty)}</p>
+              <p class="theme-text-primary text-xs font-bold mt-1">${formatBRL(item.unitPrice * item.qty)}</p>
             </div>
 
             <div class="flex items-center bg-stone-100 rounded-xl p-1 border border-stone-200 shrink-0">
@@ -2238,7 +2588,7 @@
                 <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/></svg>
               </button>
               <span class="w-7 text-center text-xs font-extrabold">${item.qty}</span>
-              <button type="button" onclick="updateCartItemQty(${idx}, 1)" aria-label="Aumentar" class="w-7 h-7 rounded-lg bg-white text-[#EA580C] font-extrabold text-xs shadow-2xs flex items-center justify-center">
+              <button type="button" onclick="updateCartItemQty(${idx}, 1)" aria-label="Aumentar" class="theme-text-primary w-7 h-7 rounded-lg bg-white font-extrabold text-xs shadow-2xs flex items-center justify-center">
                 <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
               </button>
             </div>
@@ -2343,6 +2693,13 @@
     function submitOrderToWhatsApp() {
       hideValidationAlert();
 
+      if (!isStoreCurrentlyOpen()) {
+        const { activeHoursLabel } = evaluateStoreStatus();
+        showValidationAlert(`A loja está fechada no momento (${activeHoursLabel}). Novos pedidos estão bloqueados.`);
+        notifyStoreClosed();
+        return;
+      }
+
       const nameEl = document.getElementById('checkout-name');
       const clientName = nameEl.value.trim();
       if (!clientName) {
@@ -2404,9 +2761,8 @@
       showToast('Pedido concluído com sucesso.');
     }
 
-    // ==================== MERCHANT PANEL (PAINEL LOJISTA) ====================
-    function openAdminGate() {
-      adminUnlocked = false;
+    // ==================== MERCHANT PANEL & SUPABASE AUTH ====================
+    async function openAdminGate() {
       currentView = 'admin';
       document.getElementById('client-view').classList.add('hidden');
       document.getElementById('admin-view').classList.remove('hidden');
@@ -2416,16 +2772,25 @@
       updateBottomCartBar();
       window.scrollTo({ top: 0, behavior: 'smooth' });
 
-      const pinInput = document.getElementById('admin-pin-input');
-      pinInput.value = '';
-      document.getElementById('admin-lock-screen').classList.remove('hidden');
-      document.getElementById('admin-dashboard').classList.add('hidden');
-      setTimeout(() => pinInput.focus(), 80);
+      const { data } = await supabaseClient.auth.getSession();
+      if (data && data.session && data.session.user && (!appData.ownerId || data.session.user.id === appData.ownerId)) {
+        currentUser = data.session.user;
+        showUnlockedDashboard();
+      } else {
+        document.getElementById('admin-lock-screen').classList.remove('hidden');
+        document.getElementById('admin-dashboard').classList.add('hidden');
+      }
+    }
+
+    function showUnlockedDashboard() {
+      document.getElementById('admin-lock-screen').classList.add('hidden');
+      document.getElementById('admin-dashboard').classList.remove('hidden');
+      document.getElementById('admin-logged-email').textContent = currentUser ? currentUser.email : '';
+      populateAdminForms();
+      renderAdminProducts();
     }
 
     function switchToClient() {
-      adminUnlocked = false;
-      document.getElementById('admin-pin-input').value = '';
       currentView = 'client';
       document.getElementById('admin-view').classList.add('hidden');
       document.getElementById('client-view').classList.remove('hidden');
@@ -2436,24 +2801,44 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function unlockAdmin() {
-      const pinInput = document.getElementById('admin-pin-input');
-      const enteredPin = pinInput.value.trim();
-      const expectedPin = String(appData.settings.adminPin || '1234');
+    async function unlockAdminWithSupabase(event) {
+      event.preventDefault();
+      const email = document.getElementById('admin-email-input').value.trim();
+      const password = document.getElementById('admin-password-input').value;
+      const submitBtn = document.getElementById('admin-login-submit-btn');
 
-      if (enteredPin && enteredPin === expectedPin) {
-        adminUnlocked = true;
-        pinInput.value = '';
-        document.getElementById('admin-lock-screen').classList.add('hidden');
-        document.getElementById('admin-dashboard').classList.remove('hidden');
-        populateAdminForms();
-        renderAdminProducts();
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Entrando...';
+
+      try {
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+
+        if (appData.ownerId && data.user.id !== appData.ownerId) {
+          await supabaseClient.auth.signOut();
+          showToast('Este usuário não é o administrador desta loja.');
+          return;
+        }
+
+        currentUser = data.user;
+        document.getElementById('admin-password-input').value = '';
+        showUnlockedDashboard();
         showToast('Painel do Lojista liberado.');
-      } else {
-        pinInput.value = '';
-        pinInput.focus();
-        showToast('PIN incorreto. Tente novamente.');
+      } catch (err) {
+        console.error(err);
+        showToast('E-mail ou senha inválidos.');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Entrar no Painel';
       }
+    }
+
+    async function logoutSupabaseAdmin() {
+      await supabaseClient.auth.signOut();
+      currentUser = null;
+      document.getElementById('admin-dashboard').classList.add('hidden');
+      document.getElementById('admin-lock-screen').classList.remove('hidden');
+      showToast('Sessão encerrada.');
     }
 
     function switchAdminTab(tab) {
@@ -2463,12 +2848,65 @@
         const btn = document.getElementById(`tab-btn-${t}`);
         if (t === tab) {
           panel.classList.remove('hidden');
-          btn.className = 'py-2 rounded-xl text-xs font-bold bg-white text-[#EA580C] shadow-sm transition inline-flex items-center justify-center gap-1.5';
+          btn.className = 'theme-text-primary py-2 rounded-xl text-xs font-bold bg-white shadow-sm transition inline-flex items-center justify-center gap-1.5';
         } else {
           panel.classList.add('hidden');
           btn.className = 'py-2 rounded-xl text-xs font-bold text-stone-600 hover:text-stone-900 transition inline-flex items-center justify-center gap-1.5';
         }
       });
+    }
+
+    function renderThemeSelector() {
+      const container = document.getElementById('theme-selector-grid');
+      if (!container) return;
+      const currentTheme = appData.settings.theme || 'burger';
+
+      container.innerHTML = Object.values(STORE_THEMES).map(t => {
+        const isSelected = currentTheme === t.id;
+        return `
+          <button
+            type="button"
+            onclick="selectStoreTheme('${t.id}')"
+            class="flex items-center justify-between gap-3 p-2.5 rounded-xl border-2 text-left transition ${
+              isSelected
+                ? 'theme-border-primary theme-bg-soft-subtle shadow-2xs'
+                : 'border-stone-200 bg-stone-50/70 hover:bg-stone-100/80'
+            }"
+          >
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="flex items-center -space-x-1.5 shrink-0">
+                <span class="w-5 h-5 rounded-full border-2 border-white shadow-2xs" style="background-color: ${t.vars['--brand-primary']}"></span>
+                <span class="w-5 h-5 rounded-full border-2 border-white shadow-2xs" style="background-color: ${t.vars['--brand-accent']}"></span>
+                <span class="w-5 h-5 rounded-full border-2 border-white shadow-2xs" style="background-color: ${t.vars['--brand-cocoa']}"></span>
+              </div>
+              <div class="min-w-0">
+                <span class="block text-xs font-extrabold text-stone-900 truncate">${t.name}</span>
+                <span class="block text-[10px] text-stone-500 truncate">${t.desc}</span>
+              </div>
+            </div>
+            <span class="shrink-0 text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+              isSelected ? 'theme-bg-primary text-white' : 'bg-stone-200/80 text-stone-600'
+            }">
+              ${isSelected ? 'Ativo' : 'Usar'}
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    async function selectStoreTheme(themeId) {
+      if (!STORE_THEMES[themeId]) return;
+      appData.settings.theme = themeId;
+      applyStoreTheme(themeId);
+      renderThemeSelector();
+
+      if (appData.lojaId) {
+        await supabaseClient
+          .from('lojas')
+          .update({ theme: themeId })
+          .eq('id', appData.lojaId);
+      }
+      showToast(`Tema "${STORE_THEMES[themeId].name}" salvo.`);
     }
 
     function renderNeighborhoodsEditor() {
@@ -2488,7 +2926,7 @@
         <div class="flex items-center justify-between gap-2 bg-stone-50 border border-stone-200 rounded-xl px-3 py-2">
           <div class="min-w-0">
             <span class="text-xs font-extrabold text-stone-800 truncate block">${nb.name}</span>
-            <span class="text-[11px] font-semibold text-[#EA580C]">${Number(nb.fee) > 0 ? `Taxa: ${formatBRL(nb.fee)}` : 'Entrega Grátis'}</span>
+            <span class="theme-text-primary text-[11px] font-semibold">${Number(nb.fee) > 0 ? `Taxa: ${formatBRL(nb.fee)}` : 'Entrega Grátis'}</span>
           </div>
           <button type="button" onclick="removeNeighborhood('${nb.id}')" class="text-[11px] font-bold text-red-600 hover:bg-red-50 px-2.5 py-1 rounded-lg transition shrink-0">
             Remover
@@ -2497,7 +2935,7 @@
       `).join('');
     }
 
-    function addNeighborhood() {
+    async function addNeighborhood() {
       const nameInput = document.getElementById('new-neighborhood-name');
       const feeInput = document.getElementById('new-neighborhood-fee');
       const name = nameInput.value.trim();
@@ -2520,15 +2958,27 @@
 
       nameInput.value = '';
       feeInput.value = '';
-      saveAppData();
       renderNeighborhoodsEditor();
-      showToast(`Bairro "${name}" adicionado.`);
+
+      if (appData.lojaId) {
+        await supabaseClient
+          .from('lojas')
+          .update({ neighborhoods: appData.settings.neighborhoods })
+          .eq('id', appData.lojaId);
+      }
+      showToast(`Bairro "${name}" salvo.`);
     }
 
-    function removeNeighborhood(nbId) {
+    async function removeNeighborhood(nbId) {
       appData.settings.neighborhoods = (appData.settings.neighborhoods || []).filter(nb => nb.id !== nbId);
-      saveAppData();
       renderNeighborhoodsEditor();
+
+      if (appData.lojaId) {
+        await supabaseClient
+          .from('lojas')
+          .update({ neighborhoods: appData.settings.neighborhoods })
+          .eq('id', appData.lojaId);
+      }
       showToast('Bairro removido.');
     }
 
@@ -2546,7 +2996,7 @@
                 id="sched-open-${day.key}"
                 ${cfg.open ? 'checked' : ''}
                 onchange="toggleDayScheduleInputs('${day.key}', this.checked)"
-                class="w-4 h-4 accent-[#EA580C] rounded"
+                class="theme-accent-checkbox w-4 h-4 rounded"
               />
               <span>${day.label}</span>
             </label>
@@ -2556,14 +3006,14 @@
                 type="time"
                 id="sched-start-${day.key}"
                 value="${cfg.start}"
-                class="border border-stone-300 rounded-lg px-2 py-1 text-xs font-semibold bg-white outline-none focus:border-[#EA580C]"
+                class="theme-focus-primary border border-stone-300 rounded-lg px-2 py-1 text-xs font-semibold bg-white outline-none"
               />
               <span class="text-[11px] text-stone-400 font-bold">às</span>
               <input
                 type="time"
                 id="sched-end-${day.key}"
                 value="${cfg.end}"
-                class="border border-stone-300 rounded-lg px-2 py-1 text-xs font-semibold bg-white outline-none focus:border-[#EA580C]"
+                class="theme-focus-primary border border-stone-300 rounded-lg px-2 py-1 text-xs font-semibold bg-white outline-none"
               />
             </div>
           </div>
@@ -2574,11 +3024,8 @@
     function toggleDayScheduleInputs(dayKey, isOpen) {
       const timesEl = document.getElementById(`sched-times-${dayKey}`);
       if (!timesEl) return;
-      if (isOpen) {
-        timesEl.classList.remove('pointer-events-none', 'opacity-40');
-      } else {
-        timesEl.classList.add('pointer-events-none', 'opacity-40');
-      }
+      if (isOpen) timesEl.classList.remove('pointer-events-none', 'opacity-40');
+      else timesEl.classList.add('pointer-events-none', 'opacity-40');
     }
 
     function populateAdminForms() {
@@ -2590,9 +3037,9 @@
       updateLogoAdminPreview(appData.settings.storeLogo || '');
       document.getElementById('cfg-store-whatsapp').value = appData.settings.whatsapp;
       document.getElementById('cfg-delivery-fee').value = appData.settings.deliveryFee;
-      document.getElementById('cfg-admin-pin').value = appData.settings.adminPin || '1234';
       document.getElementById('cfg-pickup-address').value = appData.settings.pickupAddress || '';
 
+      renderThemeSelector();
       renderNeighborhoodsEditor();
       renderWeeklyScheduleEditor();
 
@@ -2605,53 +3052,101 @@
       document.getElementById('cfg-promo-image').value = appData.promo.image;
     }
 
-    function saveStoreSettings() {
-      appData.settings.storeName = document.getElementById('cfg-store-name').value.trim() || 'Sabor da Vila';
-      appData.settings.storeSubtitle = document.getElementById('cfg-store-subtitle').value.trim() || 'Hamburgueria & Lanches';
-      appData.settings.storeLogo = document.getElementById('cfg-store-logo').value || '';
-      appData.settings.whatsapp = document.getElementById('cfg-store-whatsapp').value.trim() || '5521999999999';
-      appData.settings.deliveryFee = parseFloat(document.getElementById('cfg-delivery-fee').value) || 0;
-      appData.settings.pickupAddress = document.getElementById('cfg-pickup-address').value.trim();
+    async function saveStoreSettings() {
+      const btn = document.getElementById('save-settings-btn');
+      btn.disabled = true;
+      btn.textContent = 'Salvando na nuvem...';
 
-      const rawNewPin = document.getElementById('cfg-admin-pin').value.trim();
-      if (rawNewPin) {
-        if (rawNewPin.length < 4) {
-          showToast('O PIN deve ter pelo menos 4 dígitos.');
-          return;
-        }
-        appData.settings.adminPin = rawNewPin;
+      try {
+        appData.settings.storeName = document.getElementById('cfg-store-name').value.trim() || 'Minha Loja';
+        appData.settings.storeSubtitle = document.getElementById('cfg-store-subtitle').value.trim() || 'Cardápio Digital';
+        appData.settings.storeLogo = document.getElementById('cfg-store-logo').value || '';
+        appData.settings.whatsapp = document.getElementById('cfg-store-whatsapp').value.trim() || '5521999999999';
+        appData.settings.deliveryFee = parseFloat(document.getElementById('cfg-delivery-fee').value) || 0;
+        appData.settings.pickupAddress = document.getElementById('cfg-pickup-address').value.trim();
+
+        const updatedSchedule = {};
+        WEEK_DAYS.forEach(day => {
+          const isOpen = document.getElementById(`sched-open-${day.key}`).checked;
+          const start = document.getElementById(`sched-start-${day.key}`).value || '18:00';
+          const end = document.getElementById(`sched-end-${day.key}`).value || '23:30';
+          updatedSchedule[day.key] = { open: isOpen, start, end };
+        });
+        appData.settings.schedule = updatedSchedule;
+
+        const { error } = await supabaseClient
+          .from('lojas')
+          .update({
+            store_name: appData.settings.storeName,
+            store_subtitle: appData.settings.storeSubtitle,
+            store_logo: appData.settings.storeLogo,
+            theme: appData.settings.theme,
+            whatsapp: appData.settings.whatsapp,
+            delivery_fee: appData.settings.deliveryFee,
+            pickup_address: appData.settings.pickupAddress,
+            neighborhoods: appData.settings.neighborhoods,
+            schedule: appData.settings.schedule
+          })
+          .eq('id', appData.lojaId);
+
+        if (error) throw error;
+
+        renderHeaderAndMeta();
+        renderLiveStatus();
+        showToast('Configurações salvas na nuvem.');
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao salvar configurações.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Salvar Configurações na Nuvem';
       }
-
-      const updatedSchedule = {};
-      WEEK_DAYS.forEach(day => {
-        const isOpen = document.getElementById(`sched-open-${day.key}`).checked;
-        const start = document.getElementById(`sched-start-${day.key}`).value || '18:00';
-        const end = document.getElementById(`sched-end-${day.key}`).value || '23:30';
-        updatedSchedule[day.key] = { open: isOpen, start, end };
-      });
-      appData.settings.schedule = updatedSchedule;
-
-      saveAppData();
-      renderHeaderAndMeta();
-      renderLiveStatus();
-      showToast('Configurações, bairros e horários salvos.');
     }
 
-    function savePromoSettings() {
-      appData.promo.active = document.getElementById('cfg-promo-active').checked;
-      appData.promo.title = document.getElementById('cfg-promo-title').value.trim() || 'Combo Especial';
-      appData.promo.desc = document.getElementById('cfg-promo-desc').value.trim();
-      appData.promo.oldPrice = parseFloat(document.getElementById('cfg-promo-old-price').value) || 35.00;
-      appData.promo.price = parseFloat(document.getElementById('cfg-promo-price').value) || 25.00;
-      appData.promo.tag = document.getElementById('cfg-promo-tag').value.trim();
-      appData.promo.image = document.getElementById('cfg-promo-image').value.trim() || FOOD_PHOTO_URLS.combo;
+    async function savePromoSettings() {
+      const btn = document.getElementById('save-promo-btn');
+      btn.disabled = true;
+      btn.textContent = 'Salvando...';
 
-      saveAppData();
-      renderPromoBanner();
-      showToast('Banner Promo do Dia atualizado.');
+      try {
+        appData.promo.active = document.getElementById('cfg-promo-active').checked;
+        appData.promo.title = document.getElementById('cfg-promo-title').value.trim() || 'Combo Especial';
+        appData.promo.desc = document.getElementById('cfg-promo-desc').value.trim();
+        appData.promo.oldPrice = parseFloat(document.getElementById('cfg-promo-old-price').value) || 35.00;
+        appData.promo.price = parseFloat(document.getElementById('cfg-promo-price').value) || 25.00;
+        appData.promo.tag = document.getElementById('cfg-promo-tag').value.trim();
+        appData.promo.image = document.getElementById('cfg-promo-image').value.trim() || FOOD_PHOTO_URLS.combo;
+
+        const { data, error } = await supabaseClient
+          .from('promocoes')
+          .upsert({
+            loja_id: appData.lojaId,
+            active: appData.promo.active,
+            title: appData.promo.title,
+            description: appData.promo.desc,
+            old_price: appData.promo.oldPrice,
+            price: appData.promo.price,
+            tag: appData.promo.tag,
+            image: appData.promo.image
+          }, { onConflict: 'loja_id' })
+          .select()
+          .single();
+
+        if (error) throw error;
+        if (data) appData.promo.id = data.id;
+
+        renderPromoBanner();
+        showToast('Promoção salva na nuvem.');
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao salvar promoção.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Salvar Banner Promocional';
+      }
     }
 
-    // ==================== ADMIN PRODUCTS CRUD ====================
+    // ==================== ADMIN PRODUCTS CRUD (SUPABASE) ====================
     function renderAdminProducts() {
       const list = document.getElementById('admin-products-list');
       document.getElementById('admin-product-count').textContent = appData.products.length;
@@ -2684,7 +3179,7 @@
             <img src="${imgSrc}" alt="${item.name}" onerror="this.onerror=null;this.src='${fallbackUri}';" class="w-16 h-16 rounded-xl object-cover shrink-0 border border-stone-100" />
             <div class="flex-1 min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-orange-100 text-[#EA580C]">${item.category}</span>
+                <span class="theme-bg-soft theme-text-primary text-[10px] font-bold uppercase px-2 py-0.5 rounded-md">${item.category}</span>
                 ${item.bestseller ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900">Destaque</span>' : ''}
                 ${addonsCount > 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700">+${addonsCount} ${addonsCount === 1 ? 'extra' : 'extras'}</span>` : ''}
                 ${!item.active ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-red-100 text-red-700">Pausado</span>' : ''}
@@ -2717,7 +3212,7 @@
         <input type="hidden" class="addon-row-id" value="${rowId}" />
         <input
           type="text"
-          class="addon-row-name flex-1 min-w-0 bg-white border border-stone-300 rounded-xl px-2.5 py-1.5 text-xs focus:border-[#EA580C] outline-none"
+          class="addon-row-name theme-focus-primary flex-1 min-w-0 bg-white border border-stone-300 rounded-xl px-2.5 py-1.5 text-xs outline-none"
           placeholder="Ex: Carne extra / Tomate / Bacon"
           value="${addon.name ? String(addon.name).replace(/"/g, '&quot;') : ''}"
         />
@@ -2725,7 +3220,7 @@
           type="number"
           step="0.01"
           min="0"
-          class="addon-row-price w-20 bg-white border border-stone-300 rounded-xl px-2 py-1.5 text-xs font-semibold focus:border-[#EA580C] outline-none"
+          class="addon-row-price theme-focus-primary w-20 bg-white border border-stone-300 rounded-xl px-2 py-1.5 text-xs font-semibold outline-none"
           placeholder="R$ 0,00"
           value="${addon.price !== '' && addon.price !== undefined ? addon.price : ''}"
         />
@@ -2772,48 +3267,99 @@
       document.getElementById('product-form-modal').classList.add('hidden');
     }
 
-    function saveProductForm(event) {
+    async function saveProductForm(event) {
       event.preventDefault();
-      const id = document.getElementById('prod-id').value;
-      const category = document.getElementById('prod-category').value;
+      const btn = document.getElementById('save-product-btn');
+      btn.disabled = true;
+      btn.textContent = 'Salvando...';
 
-      const addonRows = Array.from(document.querySelectorAll('#prod-addons-editor-list .addon-editor-row'));
-      const collectedAddons = addonRows
-        .map(row => {
-          const addonId = row.querySelector('.addon-row-id').value;
-          const addonName = row.querySelector('.addon-row-name').value.trim();
-          const addonPrice = parseFloat(row.querySelector('.addon-row-price').value) || 0;
-          return { id: addonId, name: addonName, price: addonPrice };
-        })
-        .filter(a => a.name.length > 0);
+      try {
+        const id = document.getElementById('prod-id').value;
+        const category = document.getElementById('prod-category').value;
 
-      const rawImage = document.getElementById('prod-image').value.trim();
+        const addonRows = Array.from(document.querySelectorAll('#prod-addons-editor-list .addon-editor-row'));
+        const collectedAddons = addonRows
+          .map(row => {
+            const addonId = row.querySelector('.addon-row-id').value;
+            const addonName = row.querySelector('.addon-row-name').value.trim();
+            const addonPrice = parseFloat(row.querySelector('.addon-row-price').value) || 0;
+            return { id: addonId, name: addonName, price: addonPrice };
+          })
+          .filter(a => a.name.length > 0);
 
-      const productObj = {
-        id: id || `prod-${Date.now()}`,
-        name: document.getElementById('prod-name').value.trim(),
-        category,
-        price: parseFloat(document.getElementById('prod-price').value) || 0,
-        desc: document.getElementById('prod-desc').value.trim(),
-        image: rawImage || getFallbackImageByCategory(category),
-        bestseller: document.getElementById('prod-bestseller').checked,
-        active: document.getElementById('prod-active').checked,
-        addons: collectedAddons
-      };
+        const rawImage = document.getElementById('prod-image').value.trim();
+        const payload = {
+          loja_id: appData.lojaId,
+          name: document.getElementById('prod-name').value.trim(),
+          category,
+          price: parseFloat(document.getElementById('prod-price').value) || 0,
+          description: document.getElementById('prod-desc').value.trim(),
+          image: rawImage || getFallbackImageByCategory(category),
+          bestseller: document.getElementById('prod-bestseller').checked,
+          active: document.getElementById('prod-active').checked,
+          addons: collectedAddons
+        };
 
-      if (id) {
-        const idx = appData.products.findIndex(p => p.id === id);
-        if (idx !== -1) appData.products[idx] = productObj;
-        showToast('Produto atualizado com sucesso.');
-      } else {
-        appData.products.unshift(productObj);
-        showToast('Novo produto adicionado ao cardápio.');
+        if (id) {
+          const { data, error } = await supabaseClient
+            .from('produtos')
+            .update(payload)
+            .eq('id', id)
+            .select()
+            .single();
+
+          if (error) throw error;
+
+          const idx = appData.products.findIndex(p => p.id === id);
+          if (idx !== -1 && data) {
+            appData.products[idx] = {
+              id: data.id,
+              name: data.name,
+              category: data.category,
+              price: Number(data.price),
+              desc: data.description,
+              image: data.image,
+              bestseller: data.bestseller,
+              active: data.active,
+              addons: data.addons || []
+            };
+          }
+          showToast('Produto atualizado na nuvem.');
+        } else {
+          const { data, error } = await supabaseClient
+            .from('produtos')
+            .insert(payload)
+            .select()
+            .single();
+
+          if (error) throw error;
+
+          if (data) {
+            appData.products.unshift({
+              id: data.id,
+              name: data.name,
+              category: data.category,
+              price: Number(data.price),
+              desc: data.description,
+              image: data.image,
+              bestseller: data.bestseller,
+              active: data.active,
+              addons: data.addons || []
+            });
+          }
+          showToast('Novo produto salvo na nuvem.');
+        }
+
+        renderAdminProducts();
+        renderAll();
+        closeProductFormModal();
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao salvar produto.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Salvar Produto';
       }
-
-      saveAppData();
-      renderAdminProducts();
-      renderAll();
-      closeProductFormModal();
     }
 
     function askDeleteProduct(productId) {
@@ -2829,38 +3375,27 @@
       document.getElementById('delete-confirm-modal').classList.add('hidden');
     }
 
-    function confirmDeleteProduct() {
+    async function confirmDeleteProduct() {
       if (!pendingDeleteProductId) return;
-      appData.products = appData.products.filter(p => p.id !== pendingDeleteProductId);
+      const idToDelete = pendingDeleteProductId;
       closeDeleteConfirmModal();
-      saveAppData();
-      renderAdminProducts();
-      renderAll();
-      showToast('Produto excluído com sucesso.');
-    }
 
-    function handleImageUpload(event, targetInputId) {
-      const file = event.target.files[0];
-      if (!file) return;
+      try {
+        const { error } = await supabaseClient
+          .from('produtos')
+          .delete()
+          .eq('id', idToDelete);
 
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        const img = new Image();
-        img.onload = function () {
-          const canvas = document.createElement('canvas');
-          const maxWidth = 500;
-          const scale = Math.min(1, maxWidth / img.width);
-          canvas.width = img.width * scale;
-          canvas.height = img.height * scale;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.8);
-          document.getElementById(targetInputId).value = compressedDataUrl;
-          showToast('Foto carregada e otimizada.');
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
+        if (error) throw error;
+
+        appData.products = appData.products.filter(p => p.id !== idToDelete);
+        renderAdminProducts();
+        renderAll();
+        showToast('Produto excluído da nuvem.');
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao excluir produto.');
+      }
     }
 
     // ==================== TOAST NOTIFICATION ====================
@@ -2878,8 +3413,9 @@
 
     // ==================== INITIALIZATION ====================
     window.addEventListener('DOMContentLoaded', () => {
-      renderAll();
+      loadStoreFromSupabase();
       setInterval(renderLiveStatus, 30000);
+      window.addEventListener('scroll', handleCategoryScrollSpy, { passive: true });
     });
   </script>
 </body>
