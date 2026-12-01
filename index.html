@@ -1084,13 +1084,25 @@
     const SUPABASE_URL = 'https://ocnzgonzndxeonravpue.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_C3wKyz05THyS_N50NO_DQw_u_QZOW-0';
     const STORAGE_BUCKET = 'cardapio-midia';
-    const DEFAULT_STORE_SLUG = 'sabor-da-vila';
 
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // Resolve store slug from URL (?loja=slug) or default
+    // ==================== LOJA POR DOMÍNIO ====================
+    // Cada domínio de cliente aponta para o slug da loja dele (tabela "lojas", coluna "slug").
+    // Para cada cliente novo: acrescente as linhas dele aqui (com e sem "www").
+    const HOST_TO_SLUG = {
+      // 'lojax.com': 'loja-x',
+      // 'www.lojax.com': 'loja-x',
+      // 'lojay.com': 'loja-y',
+      // 'www.lojay.com': 'loja-y',
+    };
+
     const urlParams = new URLSearchParams(window.location.search);
-    const activeStoreSlug = (urlParams.get('loja') || DEFAULT_STORE_SLUG).trim().toLowerCase();
+    const hostSlug = HOST_TO_SLUG[window.location.hostname.toLowerCase()] || '';
+    const paramSlug = (urlParams.get('loja') || '').trim().toLowerCase();
+    // Domínio cadastrado manda. O ?loja= só vale em endereços NÃO cadastrados (testes/demonstração).
+    // Sem domínio cadastrado e sem ?loja=, nenhuma loja é exibida (nunca cai em outra loja por engano).
+    const activeStoreSlug = hostSlug || paramSlug;
 
     // 5 Ready-to-Use Business Themes (with soft Add buttons matched to each theme)
     const STORE_THEMES = {
@@ -1457,28 +1469,22 @@
     // ==================== SUPABASE DATA LOADING ====================
     async function loadStoreFromSupabase() {
       const overlay = document.getElementById('app-loading-overlay');
+      let storeNotFound = false;
       try {
-        // 1. Fetch store row by slug
-        const hasExplicitSlug = urlParams.has('loja') && urlParams.get('loja').trim() !== '';
-        let { data: lojaRow, error: lojaErr } = await supabaseClient
-          .from('lojas')
-          .select('*')
-          .eq('slug', activeStoreSlug)
-          .maybeSingle();
-
-        if (lojaErr) throw lojaErr;
-
-        // Fallback to default store ONLY when no ?loja= parameter was explicitly requested
-        if (!lojaRow && !hasExplicitSlug) {
-          const { data: fallbackLoja } = await supabaseClient
+        // 1. Fetch store row by slug (sem fallback para outra loja)
+        let lojaRow = null;
+        if (activeStoreSlug) {
+          const { data: lojaData, error: lojaErr } = await supabaseClient
             .from('lojas')
             .select('*')
-            .limit(1)
+            .eq('slug', activeStoreSlug)
             .maybeSingle();
-          lojaRow = fallbackLoja;
+          if (lojaErr) throw lojaErr;
+          lojaRow = lojaData;
         }
 
         if (!lojaRow) {
+          storeNotFound = true;
           document.title = 'Loja não encontrada';
           const mainEl = document.getElementById('client-view');
           if (mainEl) {
@@ -1487,7 +1493,7 @@
                 <div class="w-14 h-14 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center mx-auto font-extrabold text-xl">!</div>
                 <h2 class="text-lg font-extrabold text-stone-900">Loja não encontrada</h2>
                 <p class="text-xs text-stone-500 max-w-xs mx-auto leading-relaxed">
-                  Não encontramos nenhum cardápio ativo para o endereço <strong>?loja=${escapeHTML(activeStoreSlug)}</strong>. Verifique o link enviado pelo estabelecimento.
+                  Não encontramos nenhum cardápio ativo para este endereço. Verifique o link enviado pelo estabelecimento.
                 </p>
               </div>
             `;
@@ -1566,8 +1572,11 @@
         console.error('Erro ao carregar dados do Supabase:', err);
         showToast('Erro ao conectar ao banco de dados.');
       } finally {
-        renderAll();
+        // Esconde o "Carregando..." primeiro, para a tela nunca ficar presa nele
         if (overlay) overlay.classList.add('hidden');
+        if (!storeNotFound) {
+          try { renderAll(); } catch (e) { console.error('Erro ao renderizar:', e); }
+        }
       }
     }
 
