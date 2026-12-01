@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cardápio Digital & Painel Lojista</title>
   <!-- Tailwind CSS via CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.14"></script>
   <!-- Supabase JS SDK v2 -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <!-- Google Fonts: Plus Jakarta Sans & Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1425,7 +1425,7 @@
         storeSubtitle: 'Hamburgueria & Lanches',
         storeLogo: '',
         theme: 'burger',
-        whatsapp: '5521999999999',
+        whatsapp: '',
         deliveryFee: 5.00,
         pickupAddress: '',
         neighborhoods: [],
@@ -1459,6 +1459,7 @@
       const overlay = document.getElementById('app-loading-overlay');
       try {
         // 1. Fetch store row by slug
+        const hasExplicitSlug = urlParams.has('loja') && urlParams.get('loja').trim() !== '';
         let { data: lojaRow, error: lojaErr } = await supabaseClient
           .from('lojas')
           .select('*')
@@ -1467,14 +1468,33 @@
 
         if (lojaErr) throw lojaErr;
 
-        // Fallback to first store if slug wasn't found
-        if (!lojaRow) {
+        // Fallback to default store ONLY when no ?loja= parameter was explicitly requested
+        if (!lojaRow && !hasExplicitSlug) {
           const { data: fallbackLoja } = await supabaseClient
             .from('lojas')
             .select('*')
             .limit(1)
             .maybeSingle();
           lojaRow = fallbackLoja;
+        }
+
+        if (!lojaRow) {
+          document.title = 'Loja não encontrada';
+          const mainEl = document.getElementById('client-view');
+          if (mainEl) {
+            mainEl.innerHTML = `
+              <div class="px-6 py-16 text-center space-y-3">
+                <div class="w-14 h-14 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center mx-auto font-extrabold text-xl">!</div>
+                <h2 class="text-lg font-extrabold text-stone-900">Loja não encontrada</h2>
+                <p class="text-xs text-stone-500 max-w-xs mx-auto leading-relaxed">
+                  Não encontramos nenhum cardápio ativo para o endereço <strong>?loja=${escapeHTML(activeStoreSlug)}</strong>. Verifique o link enviado pelo estabelecimento.
+                </p>
+              </div>
+            `;
+          }
+          document.getElementById('header-store-name').textContent = 'Loja não encontrada';
+          document.getElementById('header-store-subtitle').textContent = 'Link inválido ou inativo';
+          return;
         }
 
         if (lojaRow) {
@@ -1486,7 +1506,7 @@
             storeSubtitle: lojaRow.store_subtitle || 'Cardápio Digital',
             storeLogo: lojaRow.store_logo || '',
             theme: STORE_THEMES[lojaRow.theme] ? lojaRow.theme : 'burger',
-            whatsapp: lojaRow.whatsapp || '5521999999999',
+            whatsapp: (lojaRow.whatsapp || '').trim(),
             deliveryFee: Number(lojaRow.delivery_fee || 0),
             pickupAddress: lojaRow.pickup_address || '',
             neighborhoods: Array.isArray(lojaRow.neighborhoods) ? lojaRow.neighborhoods : [],
@@ -1549,6 +1569,20 @@
         renderAll();
         if (overlay) overlay.classList.add('hidden');
       }
+    }
+
+    function escapeHTML(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHTML(str);
     }
 
     function formatBRL(value) {
@@ -1834,11 +1868,12 @@
         updateLogoAdminPreview(publicUrl);
         renderHeaderAndMeta();
 
-        await supabaseClient
+        const { error: dbErr } = await supabaseClient
           .from('lojas')
           .update({ store_logo: publicUrl })
           .eq('id', appData.lojaId);
 
+        if (dbErr) throw dbErr;
         showToast('Logo salva na nuvem.');
       } catch (err) {
         console.error(err);
@@ -1847,20 +1882,27 @@
     }
 
     async function removeStoreLogo() {
-      appData.settings.storeLogo = '';
-      document.getElementById('cfg-store-logo').value = '';
-      const fileInput = document.getElementById('cfg-logo-file-input');
-      if (fileInput) fileInput.value = '';
-      updateLogoAdminPreview('');
-      renderHeaderAndMeta();
-
-      if (appData.lojaId) {
-        await supabaseClient
-          .from('lojas')
-          .update({ store_logo: '' })
-          .eq('id', appData.lojaId);
+      const prevLogo = appData.settings.storeLogo;
+      try {
+        if (appData.lojaId) {
+          const { error } = await supabaseClient
+            .from('lojas')
+            .update({ store_logo: '' })
+            .eq('id', appData.lojaId);
+          if (error) throw error;
+        }
+        appData.settings.storeLogo = '';
+        document.getElementById('cfg-store-logo').value = '';
+        const fileInput = document.getElementById('cfg-logo-file-input');
+        if (fileInput) fileInput.value = '';
+        updateLogoAdminPreview('');
+        renderHeaderAndMeta();
+        showToast('Logo padrão restaurada.');
+      } catch (err) {
+        console.error(err);
+        appData.settings.storeLogo = prevLogo;
+        showToast('Erro ao remover logo na nuvem.');
       }
-      showToast('Logo padrão restaurada.');
     }
 
     function renderPromoBanner() {
@@ -2077,7 +2119,7 @@
           <article class="shrink-0 w-[62%] max-w-[230px] bg-white rounded-2xl overflow-hidden border border-stone-200/80 shadow-sm flex flex-col justify-between transition hover:shadow-md">
             <div onclick="openProductDetail('${item.id}')" class="cursor-pointer">
               <div class="relative h-32 w-full bg-stone-100">
-                <img src="${imgSrc}" alt="${item.name}" onerror="this.onerror=null;this.src='${fallbackUri}';" class="w-full h-full object-cover pointer-events-none" />
+                <img src="${escapeAttr(imgSrc)}" alt="${escapeAttr(item.name)}" onerror="this.onerror=null;this.src='${fallbackUri}';" class="w-full h-full object-cover pointer-events-none" />
                 <span class="theme-btn-accent absolute top-2 left-2 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm inline-flex items-center gap-1">
                   <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
@@ -2086,9 +2128,9 @@
                 </span>
               </div>
               <div class="p-3 pb-2">
-                <h4 class="font-extrabold text-sm text-stone-900 line-clamp-1">${item.name}</h4>
+                <h4 class="font-extrabold text-sm text-stone-900 line-clamp-1">${escapeHTML(item.name)}</h4>
                 <p class="text-sm font-extrabold text-stone-900 mt-0.5">${formatBRL(item.price)}</p>
-                <p class="text-[11px] text-stone-500 line-clamp-2 mt-1 leading-relaxed">${item.desc}</p>
+                <p class="text-[11px] text-stone-500 line-clamp-2 mt-1 leading-relaxed">${escapeHTML(item.desc)}</p>
               </div>
             </div>
             <div class="px-3 pb-3 pt-1">
@@ -2165,10 +2207,10 @@
                   <div class="bg-white rounded-2xl p-3 border border-stone-200/80 shadow-2xs flex gap-3 items-center justify-between hover:border-stone-300 transition">
                     <div onclick="openProductDetail('${item.id}')" class="flex-1 min-w-0 cursor-pointer">
                       <div class="flex items-center gap-1.5 flex-wrap">
-                        <h4 class="font-extrabold text-sm text-stone-900 leading-snug">${item.name}</h4>
+                        <h4 class="font-extrabold text-sm text-stone-900 leading-snug">${escapeHTML(item.name)}</h4>
                         ${item.bestseller ? '<span class="theme-bg-soft theme-text-primary text-[10px] font-bold px-1.5 py-0.5 rounded-md">Destaque</span>' : ''}
                       </div>
-                      <p class="text-xs text-stone-500 line-clamp-2 mt-1 leading-relaxed">${item.desc}</p>
+                      <p class="text-xs text-stone-500 line-clamp-2 mt-1 leading-relaxed">${escapeHTML(item.desc)}</p>
                       <div class="mt-2 flex items-center gap-2">
                         <span class="theme-text-primary text-sm font-extrabold">${formatBRL(item.price)}</span>
                         <span class="text-[10px] text-stone-400 font-medium">• Toque para ${storeOpen ? 'personalizar' : 'ver detalhes'}</span>
@@ -2178,8 +2220,8 @@
                     <div class="flex flex-col items-center gap-1.5 shrink-0">
                       <img
                         onclick="openProductDetail('${item.id}')"
-                        src="${imgSrc}"
-                        alt="${item.name}"
+                        src="${escapeAttr(imgSrc)}"
+                        alt="${escapeAttr(item.name)}"
                         onerror="this.onerror=null;this.src='${fallbackUri}';"
                         class="w-20 h-20 rounded-xl object-cover border border-stone-100 cursor-pointer"
                       />
@@ -2243,8 +2285,8 @@
         addonsList.innerHTML = productAddons.map(addon => `
           <label class="theme-addon-label flex items-center justify-between text-xs p-2 rounded-xl hover:bg-stone-50 cursor-pointer border border-transparent transition">
             <div class="flex items-center gap-2">
-              <input type="checkbox" value="${addon.id}" onchange="recalculateDetailTotal()" class="addon-checkbox theme-accent-checkbox w-4 h-4 rounded" />
-              <span class="font-medium text-stone-800">${addon.name}</span>
+              <input type="checkbox" value="${escapeAttr(addon.id)}" onchange="recalculateDetailTotal()" class="addon-checkbox theme-accent-checkbox w-4 h-4 rounded" />
+              <span class="font-medium text-stone-800">${escapeHTML(addon.name)}</span>
             </div>
             <span class="theme-text-primary font-bold">+ ${formatBRL(addon.price)}</span>
           </label>
@@ -2498,7 +2540,7 @@
         <option value="">Selecione o bairro...</option>
         ${neighborhoods.map(nb => {
           const feeLabel = Number(nb.fee) > 0 ? ` (+ ${formatBRL(nb.fee)})` : ' (Grátis)';
-          return `<option value="${nb.id}">${nb.name}${feeLabel}</option>`;
+          return `<option value="${escapeAttr(nb.id)}">${escapeHTML(nb.name)}${feeLabel}</option>`;
         }).join('')}
       `;
 
@@ -2568,16 +2610,16 @@
       const itemsContainer = document.getElementById('cart-items-container');
       itemsContainer.innerHTML = cart.map((item, idx) => {
         const addonsText = item.addons.length > 0
-          ? `<p class="text-[11px] text-emerald-700 font-medium mt-0.5">+ ${item.addons.map(a => a.name).join(', ')}</p>`
+          ? `<p class="text-[11px] text-emerald-700 font-medium mt-0.5">+ ${item.addons.map(a => escapeHTML(a.name)).join(', ')}</p>`
           : '';
         const notesText = item.notes
-          ? `<p class="text-[11px] text-stone-500 italic mt-0.5">Obs: ${item.notes}</p>`
+          ? `<p class="text-[11px] text-stone-500 italic mt-0.5">Obs: ${escapeHTML(item.notes)}</p>`
           : '';
 
         return `
           <div class="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2.5">
             <div class="min-w-0 flex-1">
-              <h4 class="text-xs font-extrabold text-stone-900 truncate">${item.name}</h4>
+              <h4 class="text-xs font-extrabold text-stone-900 truncate">${escapeHTML(item.name)}</h4>
               ${addonsText}
               ${notesText}
               <p class="theme-text-primary text-xs font-bold mt-1">${formatBRL(item.unitPrice * item.qty)}</p>
@@ -2743,8 +2785,14 @@
         }
       }
 
+      const phone = (appData.settings.whatsapp || '').replace(/\D/g, '');
+      if (phone.length < 10) {
+        showValidationAlert('Esta loja ainda não configurou um número de WhatsApp válido para receber pedidos.');
+        showToast('WhatsApp da loja não configurado.');
+        return;
+      }
+
       const message = buildWhatsAppOrderMessage();
-      const phone = appData.settings.whatsapp.replace(/\D/g, '') || '5521999999999';
       const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 
       document.getElementById('modal-final-wa-text').textContent = message;
@@ -2896,17 +2944,27 @@
 
     async function selectStoreTheme(themeId) {
       if (!STORE_THEMES[themeId]) return;
+      const prevTheme = appData.settings.theme;
       appData.settings.theme = themeId;
       applyStoreTheme(themeId);
       renderThemeSelector();
 
-      if (appData.lojaId) {
-        await supabaseClient
-          .from('lojas')
-          .update({ theme: themeId })
-          .eq('id', appData.lojaId);
+      try {
+        if (appData.lojaId) {
+          const { error } = await supabaseClient
+            .from('lojas')
+            .update({ theme: themeId })
+            .eq('id', appData.lojaId);
+          if (error) throw error;
+        }
+        showToast(`Tema "${STORE_THEMES[themeId].name}" salvo.`);
+      } catch (err) {
+        console.error(err);
+        appData.settings.theme = prevTheme;
+        applyStoreTheme(prevTheme);
+        renderThemeSelector();
+        showToast('Erro ao salvar tema na nuvem.');
       }
-      showToast(`Tema "${STORE_THEMES[themeId].name}" salvo.`);
     }
 
     function renderNeighborhoodsEditor() {
@@ -2925,7 +2983,7 @@
       container.innerHTML = neighborhoods.map(nb => `
         <div class="flex items-center justify-between gap-2 bg-stone-50 border border-stone-200 rounded-xl px-3 py-2">
           <div class="min-w-0">
-            <span class="text-xs font-extrabold text-stone-800 truncate block">${nb.name}</span>
+            <span class="text-xs font-extrabold text-stone-800 truncate block">${escapeHTML(nb.name)}</span>
             <span class="theme-text-primary text-[11px] font-semibold">${Number(nb.fee) > 0 ? `Taxa: ${formatBRL(nb.fee)}` : 'Entrega Grátis'}</span>
           </div>
           <button type="button" onclick="removeNeighborhood('${nb.id}')" class="text-[11px] font-bold text-red-600 hover:bg-red-50 px-2.5 py-1 rounded-lg transition shrink-0">
@@ -2950,36 +3008,49 @@
         appData.settings.neighborhoods = [];
       }
 
-      appData.settings.neighborhoods.push({
+      const newNb = {
         id: `nb-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         name,
         fee
-      });
+      };
+      const updatedList = [...appData.settings.neighborhoods, newNb];
 
-      nameInput.value = '';
-      feeInput.value = '';
-      renderNeighborhoodsEditor();
-
-      if (appData.lojaId) {
-        await supabaseClient
-          .from('lojas')
-          .update({ neighborhoods: appData.settings.neighborhoods })
-          .eq('id', appData.lojaId);
+      try {
+        if (appData.lojaId) {
+          const { error } = await supabaseClient
+            .from('lojas')
+            .update({ neighborhoods: updatedList })
+            .eq('id', appData.lojaId);
+          if (error) throw error;
+        }
+        appData.settings.neighborhoods = updatedList;
+        nameInput.value = '';
+        feeInput.value = '';
+        renderNeighborhoodsEditor();
+        showToast(`Bairro "${name}" salvo.`);
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao salvar bairro na nuvem.');
       }
-      showToast(`Bairro "${name}" salvo.`);
     }
 
     async function removeNeighborhood(nbId) {
-      appData.settings.neighborhoods = (appData.settings.neighborhoods || []).filter(nb => nb.id !== nbId);
-      renderNeighborhoodsEditor();
-
-      if (appData.lojaId) {
-        await supabaseClient
-          .from('lojas')
-          .update({ neighborhoods: appData.settings.neighborhoods })
-          .eq('id', appData.lojaId);
+      const updatedList = (appData.settings.neighborhoods || []).filter(nb => nb.id !== nbId);
+      try {
+        if (appData.lojaId) {
+          const { error } = await supabaseClient
+            .from('lojas')
+            .update({ neighborhoods: updatedList })
+            .eq('id', appData.lojaId);
+          if (error) throw error;
+        }
+        appData.settings.neighborhoods = updatedList;
+        renderNeighborhoodsEditor();
+        showToast('Bairro removido.');
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao remover bairro na nuvem.');
       }
-      showToast('Bairro removido.');
     }
 
     function renderWeeklyScheduleEditor() {
@@ -3061,7 +3132,7 @@
         appData.settings.storeName = document.getElementById('cfg-store-name').value.trim() || 'Minha Loja';
         appData.settings.storeSubtitle = document.getElementById('cfg-store-subtitle').value.trim() || 'Cardápio Digital';
         appData.settings.storeLogo = document.getElementById('cfg-store-logo').value || '';
-        appData.settings.whatsapp = document.getElementById('cfg-store-whatsapp').value.trim() || '5521999999999';
+        appData.settings.whatsapp = document.getElementById('cfg-store-whatsapp').value.replace(/\D/g, '');
         appData.settings.deliveryFee = parseFloat(document.getElementById('cfg-delivery-fee').value) || 0;
         appData.settings.pickupAddress = document.getElementById('cfg-pickup-address').value.trim();
 
@@ -3176,15 +3247,15 @@
         const fallbackUri = createOfflineFallbackDataUri(getCategoryPhotoKey(item.category));
         return `
           <div class="bg-white rounded-2xl p-3 border ${item.active ? 'border-stone-200' : 'border-red-200 bg-red-50/30'} shadow-2xs flex items-center gap-3">
-            <img src="${imgSrc}" alt="${item.name}" onerror="this.onerror=null;this.src='${fallbackUri}';" class="w-16 h-16 rounded-xl object-cover shrink-0 border border-stone-100" />
+            <img src="${escapeAttr(imgSrc)}" alt="${escapeAttr(item.name)}" onerror="this.onerror=null;this.src='${fallbackUri}';" class="w-16 h-16 rounded-xl object-cover shrink-0 border border-stone-100" />
             <div class="flex-1 min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="theme-bg-soft theme-text-primary text-[10px] font-bold uppercase px-2 py-0.5 rounded-md">${item.category}</span>
+                <span class="theme-bg-soft theme-text-primary text-[10px] font-bold uppercase px-2 py-0.5 rounded-md">${escapeHTML(item.category)}</span>
                 ${item.bestseller ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900">Destaque</span>' : ''}
                 ${addonsCount > 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700">+${addonsCount} ${addonsCount === 1 ? 'extra' : 'extras'}</span>` : ''}
                 ${!item.active ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-red-100 text-red-700">Pausado</span>' : ''}
               </div>
-              <h4 class="font-extrabold text-xs text-stone-900 truncate mt-1">${item.name}</h4>
+              <h4 class="font-extrabold text-xs text-stone-900 truncate mt-1">${escapeHTML(item.name)}</h4>
               <p class="text-xs font-extrabold text-stone-700 mt-0.5">${formatBRL(item.price)}</p>
             </div>
             <div class="flex flex-col gap-1.5 shrink-0">
